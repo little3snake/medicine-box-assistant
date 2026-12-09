@@ -10,7 +10,7 @@ Inspect the teammate's latest GitHub proposal and teacher feedback, identify Tat
 
 1. Read the earlier local proposal, then located and cloned `https://github.com/little3snake/medicine-box-assistant` after network approval.
 2. Inspected commit `4f6e42b`. The repository contained only `Proposal.md`.
-3. Found that the GitHub proposal assigns Android/Kotlin and answer generation to Tatiana, Java backend/identification/retrieval to Angelina, and adds Kazakh support with native-speaker evaluation.
+3. Found that the GitHub proposal assigns Android/Kotlin and answer generation to Tatiana, Java backend/identification/retrieval to Angelina, and adds Kazakh support with native-speaker evaluation. **Historical language scope: superseded on 9 December by Russian for the current release and English as the next stage; no Kazakh localization.**
 4. Flagged the mismatch with Tatiana's Java backend experience and the earlier statement that neither member knows Kazakh. Requested team clarification.
 5. Checked common local tooling paths. Java installations were present; Maven/Gradle/adb were absent from PATH, and Android Studio/SDK were absent from their usual paths. No successful application build was demonstrated.
 6. Reviewed public feature descriptions for DariKZ, DoseKeeper and Pill IQ. These support a competitor feature comparison, not measured superiority.

@@ -59,7 +59,7 @@ public final class TextNorm {
 
     /**
      * Tokens prepared for BM25: normalised, stop words removed, stemmed for Russian.
-     * Kazakh ("kk") is not stemmed yet — TODO once a native speaker checks the approach.
+     * Non-Russian text is left unstemmed; English-specific processing is deferred to the next stage.
      */
     public static List<String> indexTokens(String s, String lang) {
         List<String> out = new ArrayList<>();

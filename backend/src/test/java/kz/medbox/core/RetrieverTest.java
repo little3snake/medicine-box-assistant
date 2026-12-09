@@ -39,8 +39,8 @@ class RetrieverTest {
     }
 
     @Test
-    void missingKazakhLeafletFallsBackToRussian() {
-        RetrievalResult r = retriever.retrieve("para-500", "kk", "Как хранить?", 3);
+    void missingFutureEnglishLeafletFallsBackToRussian() {
+        RetrievalResult r = retriever.retrieve("para-500", "en", "Как хранить?", 3);
         assertTrue(r.langFallback());
         assertEquals("ru", r.usedLang());
     }

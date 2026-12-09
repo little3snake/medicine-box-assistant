@@ -3,6 +3,8 @@
 AI search for official medicine leaflets in Kazakhstan. CSS4007 Artificial Intelligence, final project.
 Team: Subbotina Tatiana, Angelina Ivleva.
 
+**Languages (updated 9 December 2026):** Russian for the current release. English is planned for a later stage and is not implemented yet. Kazakh localization is out of scope. Current answers, leaflets and evaluation use Russian.
+
 You photograph a medicine package. The app identifies the **exact** product (name, strength, dosage form, manufacturer), shows a readable card built from the official leaflet, and answers questions using only verbatim, cited passages from that product's leaflet. Not medical advice; intended for adults.
 
 > **Checkpoint status (16 Nov):** backend works end to end on **SAMPLE data** (fictional products marked `"sample": true`, placeholder leaflet text). Real leaflets from register.ndda.kz are added with `tools/ingest_leaflet.py`. See DECISIONS.md.
@@ -71,7 +73,17 @@ Reports identification accuracy, confident wrong matches (main safety metric), t
 Photo cases: put photos in `eval/photos/` and add cases with `"image"` and `"expectedFields"` (see `eval/cases_identify.json`).
 
 ## Android app
-_(Tatiana: setup and run instructions.)_
+
+1. In Android Studio choose **Open** (or **File → Open**) and select the repository's
+   `android/` directory, which contains `settings.gradle.kts`.
+2. Wait for Gradle sync. In the toolbar choose the `app` configuration and an Android emulator.
+3. Click **Run ▶**. The phone screen appears under **View → Tool Windows → Running Devices**.
+4. To inspect the Russian interface without a server, enable **Учебный деморежим** in the
+   settings gear inside the app. Demo answers are labelled and do not call the model.
+
+For real answers start the backend separately, disable demo in the app, set the emulator server
+address (normally `http://10.0.2.2:8080`) and allow local-network access when prompted.
+See [Android setup and current integration](docs/android-setup.md) for details.
 
 ## Third-party components
 Spring Boot (Apache 2.0), Jackson (Apache 2.0), Google Gemini API (vision). Leaflet texts: State register of medicines of Kazakhstan, https://register.ndda.kz/ (source URL and retrieval date stored per leaflet).

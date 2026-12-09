@@ -98,7 +98,7 @@ public final class AnswerService {
 
     private static String language(String lang) {
         String value = lang == null || lang.isBlank() ? "ru" : lang.toLowerCase(Locale.ROOT);
-        if (!Set.of("ru", "kk").contains(value)) throw new IllegalArgumentException("Язык должен быть ru или kk.");
+        if (!"ru".equals(value)) throw new IllegalArgumentException("Сейчас поддерживается только русский язык (ru).");
         return value;
     }
 

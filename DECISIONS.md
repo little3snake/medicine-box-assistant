@@ -155,6 +155,16 @@ Codex: _(add if used)_.
 
 # Decisions and outstanding choices
 
+## 9 December 2026 — language scope revised by the user
+
+Tatiana explicitly removed Kazakh localization from scope: current release, source corpus and evaluation
+are Russian-only; English is the next stage and is not required yet. Updated the proposal, plan, agent
+instructions, roles, setup and market recommendations. Earlier dated notes about Kazakh/native-speaker
+review are historical and superseded, not outstanding tasks. Competitor facts and the ability to read
+printed packaging text do not imply support for that UI language. Quotes stay in the source language.
+Current answer/import endpoints must not advertise unimplemented languages; Russian-only validation
+is tested. No English translation or new medical document was added.
+
 ## 9 December 2026 — market research corrections
 
 User requested a full local/global market report and executive summary. Primary-source desk research
@@ -213,6 +223,9 @@ and use de-identified packaging/tasks. The earlier notes' payment question was t
   enforcement remains an integration/design consideration.
 
 ## 16 November 2026 — checkpoint planning
+
+Historical note: the language commitments and reviewer question in this section were superseded by
+Tatiana's explicit Russian-now / English-later decision on 9 December 2026.
 
 - **Observed baseline:** GitHub commit `4f6e42b` contains `Proposal.md` only. Application code, a corpus and API access have not yet been verified.
 - **Scope authority:** use the current GitHub proposal and teacher discussion as inputs. The latest proposal promises native Android, hybrid retrieval, Kazakh and a larger final evaluation; these differ from the earlier local draft. Do not silently replace these commitments.

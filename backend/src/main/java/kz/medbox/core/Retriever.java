@@ -16,7 +16,7 @@ import java.util.Optional;
  * Retrieval restricted to the CONFIRMED product's leaflet (never across products),
  * so an answer can only be supported by that product's own text.
  *
- * Language: use the requested leaflet; if it does not exist (e.g. no Kazakh leaflet),
+ * Language: use the requested leaflet; if it does not exist (e.g. a future English leaflet),
  * fall back to Russian and set langFallback=true so the app can say so.
  *
  * Checkpoint version: BM25 only. Hybrid BM25 + multilingual embeddings is planned for 23 Nov.

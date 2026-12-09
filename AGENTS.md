@@ -10,6 +10,13 @@ without a note in DECISIONS.md.
 - `data/` — `catalogue.json`, `leaflets/<variant-id>/<lang>.json`. Add leaflets only with `tools/ingest_leaflet.py`.
 - `eval/` — cases and runners. `agent-logs/` — exported sessions. `logs/` — runtime logs (git-ignored).
 
+## Language scope (user decision, 9 December 2026)
+- Current release: Russian UI, questions, answers, source leaflets and evaluation.
+- Next stage: English, after implementation and verification; do not claim it works now.
+- Kazakh localization, corpus and evaluation are out of scope. Earlier bilingual commitments are superseded.
+- Keep quotations in their original source language. Printed packaging and competitor languages are facts,
+  not promises of supported UI languages. Do not translate official evidence and call it a verbatim quote.
+
 ## Commands
 - Backend tests: `cd backend && mvn test`
 - Run backend: `cd backend && mvn spring-boot:run` (needs `GEMINI_API_KEY` in the environment)

@@ -30,9 +30,9 @@ We did not install or test these apps; descriptions are what their developers sa
    variant**, or an explicit "not enough information" / "ask a pharmacist".
 3. **Look-alike variants are the real risk.** Same trade name, different strength or form → different
    dosing. So we measure *incorrect confident matches* separately and ask the user when unsure.
-4. **Language.** None of the apps found offers Kazakh. Our plan includes Russian and Kazakh leaflets,
-   with Kazakh checked by a native speaker (Lecture 5 showed retrieval is much weaker for Kazakh
-   paraphrases, so this needs its own measurement).
+4. **Language — corrected 9 December.** Existing local products already offer multiple languages; see
+   the current market report. Our current release is Russian-only, English is the next stage, and
+   Kazakh localization/corpus/evaluation are out of scope under the user's revised language decision.
 5. **Scope discipline.** We do not try to cover all 25,000+ products in 5 weeks. A curated catalogue of
    40+ variants with an honest evaluation is the goal; coverage is a stretch, not the MVP.
 

@@ -10,7 +10,7 @@ import java.util.Map;
  * "Особенности применения у детей". This is query/document expansion, a simple
  * alternative to embeddings for the checkpoint.
  *
- * Kazakh keywords are intentionally empty until a native speaker writes them.
+ * Current query expansion is Russian-only. English keywords are a next-stage task.
  */
 public final class SectionTypes {
 

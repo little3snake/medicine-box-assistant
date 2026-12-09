@@ -3,6 +3,8 @@
 CSS4007 Artificial Intelligence — Final Project Proposal  
 **Team:** Subbotina Tatiana and Angelina Ivleva
 
+**Language scope revised by the user on 9 December 2026:** Russian for the current release; English as the next stage. Kazakh localization and evaluation are out of scope. This revision replaces the earlier Russian/Kazakh language commitment; it does not claim a new instructor approval.
+
 ## 1. Subject area
 Every medicine registered in Kazakhstan has an official leaflet (instruction for medical use) published
 in the state medicines register. A leaflet follows fixed sections: composition, dosage form, indications,
@@ -31,21 +33,21 @@ verbatim leaflet passage it is based on.
 
 **Questions (RAG).** Retrieval-augmented generation finds relevant passages within the confirmed
 product's leaflet only, using chunks that follow the leaflet's sections and hybrid search (BM25 + a
-multilingual embedding model). The app works in Russian and Kazakh; quotations come from the Kazakh leaflet
-when one is available, otherwise from the Russian one. Answers include verbatim quotations, section names,
+multilingual embedding model). The current release is Russian-only; English localization is planned as a
+later stage. Quotations come from the verified Russian leaflet, without translation. Answers include verbatim quotations, section names,
 and source links. Ambiguous identification triggers clarification. Questions unsupported by the leaflet
 receive an explicit insufficient-information response. Dosing, including doses for children, is only
 quoted verbatim, never paraphrased or calculated. Personal treatment questions are detected and directed to
 a pharmacist or clinician.
 
-**Evaluation.** 40 packaging photos and 100 manually annotated questions (50 in Russian, 50 in Kazakh,
-the Kazakh ones checked by a native speaker), including similar products, unclear photos,
+**Evaluation.** 40 packaging photos and 100 manually annotated Russian-language questions for the current release,
+including similar products, unclear photos,
 out-of-catalogue products, use-in-children and indication questions, unanswerable questions, and personal
 treatment questions. We measure exact-product identification accuracy, incorrect confident matches (main
 safety metric), supporting-passage retrieval (hit@k), quote validity (quotations found verbatim in the
 leaflet, checked automatically), answer support and readable-card correctness (judged against a written
 rubric), and appropriate clarification or abstention. Each result is reported with a 95 % Wilson interval,
-separately per language. 70 % of the cases are held out from prompt tuning.
+for Russian. English will have a separate evaluation after implementation; it is not required for this release. 70 % of the cases are held out from prompt tuning.
 
 **Comparisons.** (1) Our pipeline against two baselines with the same model: no documents, and the full
 leaflet in the prompt. (2) **Free weak model against paid strong model:** the same pipeline with a free
@@ -64,15 +66,15 @@ backend with a curated catalogue of 8–12 product
 variants (including at least 3 look-alike pairs): camera photo, editable recognition results, product
 confirmation, the readable leaflet card, Russian-language questions, and answers with leaflet evidence
 or a clarification/abstention message. The first 20 evaluation cases run end to end.
-**By 23 November:** Kazakh interface, questions and answers.
-**By code freeze:** 40+ variants, the full evaluation in both languages, and the free/paid model comparison.
+**Language revision (9 December):** finish and verify the Russian interface, questions and answers; English is a next-stage goal without a release commitment.
+**By code freeze:** 40+ variants, the full Russian-language evaluation, and the free/paid model comparison.
 
 **Stretch goals:** a leaflet viewer highlighting the passages used in each answer; a comparison mode for
 two similar products.
 
 ## 6. Data and external APIs
 We will manually collect official leaflets from Kazakhstan's [state medicines register](https://register.ndda.kz/) and
-publicly accessible manufacturer sources, using Russian- and Kazakh-language leaflets where available, and
+publicly accessible manufacturer sources, using verified Russian-language leaflets for the current release, and
 recording product identifiers, source URLs, and retrieval dates. We will photograph our own packaging; no
 personal data is collected. Reuse conditions of the register will be verified before the checkpoint.
 Models: Google's Gemini Developer API with Gemini 3.6 Flash on the free tier as the main model, and a

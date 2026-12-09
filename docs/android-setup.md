@@ -3,6 +3,9 @@
 Open `android/` in Android Studio, sync, choose `app` and an emulator, then Run.
 The project targets SDK 37, minimum API 26; Gradle uses a Java 25 daemon.
 
+Language scope: Russian UI, questions and answers now. English is the next stage;
+no Kazakh localization is planned. The current client sends `lang=ru`.
+
 ```powershell
 cd android
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
@@ -73,7 +76,7 @@ Backend model timeout defaults to 150 seconds; Android waits 180 seconds and off
 - Android debug build and unit test task passed.
 - Device tests cover confirmation before chat, demo answer labelling, saved cabinet
   across activity recreation and re-confirmation of saved products.
-- 37 backend tests passed, including four real Spring integration tests for API/core
+- 39 backend tests passed on 9 December, including four real Spring integration tests for API/core
   wiring, passage IDs, readable card, sample rejection and referral without a model.
 - Actual photo → Gemini → confirmed product → answer quotation remains to be checked
   with a valid key/quota. Exact quotations alone do not establish medical correctness.

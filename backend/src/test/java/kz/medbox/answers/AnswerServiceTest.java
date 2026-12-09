@@ -4,6 +4,8 @@ import kz.medbox.core.Catalogue;
 import kz.medbox.core.Model.*;
 import kz.medbox.core.Retriever;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.util.List;
 import static kz.medbox.answers.AnswerModel.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -63,6 +65,15 @@ class AnswerServiceTest {
     void blankQuestionIsRejected() {
         assertThrows(IllegalArgumentException.class,
                 () -> service((q, p) -> null).ask("test", new Question(" ", "ru")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"kk", "en"})
+    void unimplementedLanguagesAreRejectedBeforeCallingModel(String lang) {
+        var service = service((q, p) -> { fail("Unsupported language reached provider"); return null; });
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> service.ask("test", new Question("Условия хранения?", lang)));
+        assertEquals("Сейчас поддерживается только русский язык (ru).", error.getMessage());
     }
 
     @Test

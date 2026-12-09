@@ -1,5 +1,11 @@
 # RESEARCH.md — existing solutions and what we learn from them
 
+> **Historical review — superseded for market conclusions on 9 December 2026.**
+> Use [the full Russian market report](MARKET_ANALYSIS_RU.md),
+> [executive summary](MARKET_SUMMARY_RU.md) and [source register](MARKET_SOURCES.md).
+> The older statements below about register search, Kazakh-language exclusivity,
+> generic chatbots and MedScan identity are corrected in section 15 of the new report.
+
 Desk research done 16 Nov 2026, before implementation, from public app-store pages and websites.
 We did not install or test these apps; descriptions are what their developers say about them.
 

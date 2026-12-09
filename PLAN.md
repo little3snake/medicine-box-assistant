@@ -9,7 +9,7 @@ Written before implementation (16 Nov 2026). Changes to this plan are recorded i
 
 ## 1. Problem and users
 
-Every medicine registered in Kazakhstan has an official leaflet (instruction for medical use) in the state register (register.ndda.kz). One trade name exists in several strengths, dosage forms and from several manufacturers, and each variant has its own leaflet. Leaflets are long, use medical language and are hard to read on a phone. A general chatbot answers without evidence and may describe a different variant.
+Every medicine registered in Kazakhstan has an official leaflet (instruction for medical use) in the state register (register.ndda.kz). One trade name exists in several strengths, dosage forms and from several manufacturers, and each variant has its own leaflet. Leaflets are long, use medical language and are hard to read on a phone. A general chatbot can read photos and cite web sources, but these capabilities alone do not establish that it selected the correct Kazakhstan variant or that every answer is supported by its leaflet. Our proposed advantage must be measured against a chatbot given the correct full leaflet.
 
 **Users:** adults in Kazakhstan holding a medicine package (including parents and caregivers checking a medicine for a child) who want, on their phone, a readable version of the official leaflet for **that exact product** and answers to questions like "Can children take it?", "How should I store it?", "What are the side effects?".
 **Not for:** children using the app alone, diagnosis, personal treatment advice. The app says this on first launch.
@@ -23,16 +23,26 @@ Every medicine registered in Kazakhstan has an official leaflet (instruction for
 5. For the confirmed product the app shows a **readable card**: what it is for, who must not take it, use in children, main side effects, storage. Each line links to the verbatim leaflet passage.
 6. User asks questions. The answer is built **only** from that product's leaflet, with verbatim quotes, section names and source link — or an explicit "not enough information" / "ask a pharmacist".
 
-## 2a. Existing solutions (details: docs/RESEARCH.md)
+## 2a. Existing solutions (details: docs/MARKET_ANALYSIS_RU.md)
 
-The state register and manufacturer PDFs are official but hard to use on a phone; i-teka (Kazakhstan) is for prices and pharmacies; AI scanner apps (e.g. MedScan) give AI-written summaries, not official text; mojApteczka (Poland) matches packages against a national register, which is the design closest to ours. Our difference: the exact Kazakhstan variant, verbatim quotes from its official leaflet, Russian and Kazakh, and explicit abstention.
+Research update authorized 9 December: audit Kazakhstan and global comparators against the teacher's
+requirements; verify primary product/store/pricing/data-source evidence; distinguish declared features
+from tested behavior; deliver a Russian full report and executive summary with sources. Preserve the
+old review as historical and correct its unsupported exclusivity claims in the new deliverables.
+
+Current research: [full market report](docs/MARKET_ANALYSIS_RU.md), [summary](docs/MARKET_SUMMARY_RU.md),
+[sources](docs/MARKET_SOURCES.md). DariKZ and MedElement already provide Kazakhstan medicine information
+and local languages; Naqty Onim scans marking codes. Global comparators include registry-based
+mojApteczka, Home Med Cabinet and UDIT's Medscan/CIMA project with a document-grounded conversation.
+Our proposed value is a usable, evaluated exact-variant Kazakhstan workflow with evidence checking,
+not an assertion of worldwide novelty, unique Kazakh support or demonstrated superiority to chatbots.
 
 ## 3. Scope
 
 **MVP (checkpoint, 16 Nov):** the whole flow above works end to end, roughly, in Russian, on a small catalogue (5–12 variants incl. look-alike pairs), with the first 20 evaluation cases runnable by script.
 **Full product (code freeze, 13 Dec):** 40+ variants, Russian and Kazakh, hybrid retrieval, full evaluation, baselines and free-vs-paid model comparison.
 **Stretch goals:** (1) leaflet viewer that highlights the passages used in an answer; (2) comparison mode for two similar products.
-**Out of scope:** production deployment, user accounts, collecting personal data, any dose calculation.
+**Out of scope:** production deployment, user accounts, collecting personal data, any dose calculation. Course requirements §6 prohibit payment processing and collecting others' personal data: demonstrate model tiers without real transactions.
 
 ## 4. Architecture
 

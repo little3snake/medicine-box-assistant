@@ -155,6 +155,19 @@ Codex: _(add if used)_.
 
 # Decisions and outstanding choices
 
+## 9 December 2026 — market research corrections
+
+User requested a full local/global market report and executive summary. Primary-source desk research
+identified close comparators, including DariKZ, MedElement, mojApteczka, Home Med Cabinet and UDIT's
+Medscan/CIMA workflow. Replaced unsupported exclusivity claims in PLAN.md; marked old RESEARCH.md
+historical. Did not alter the accepted proposal, claim installed-app testing or treat product marketing
+as independent accuracy evidence. The new report separates business hypotheses from measured results,
+identifies source conflicts and hands off corpus/evaluation follow-up to Angelina under TEAM_ROLES.md.
+Final verification against the user's pasted full course requirements found an explicit section 6 ban
+on payment processing and collecting others' personal data. Corrected the report and teacher-discussion
+notes: tariff research does not authorize real payments; demonstrate model modes without transactions
+and use de-identified packaging/tasks. The earlier notes' payment question was too open-ended.
+
 ### Blue UI integration update
 
 - Real device manual search revealed a missed Android 17 requirement: target SDK 37

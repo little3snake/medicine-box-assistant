@@ -49,13 +49,19 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     var canRetry by mutableStateOf(false); private set
 
     fun toggleText() { large = !large; preferences.edit().putBoolean("large", large).apply() }
-    fun navigate(next: Page) { if (!busy) page = next }
+    private var manualReturnPage = Page.HOME
+    fun navigate(next: Page) {
+        if (busy) return
+        if (next == Page.MANUAL && page in setOf(Page.HOME, Page.CHAT)) manualReturnPage = page
+        page = next
+    }
     fun back() {
         if (busy) { job?.cancel(); busy = false; page = returnPage; return }
         page = when (page) {
             Page.LEAFLET -> Page.CHAT
             Page.ERROR -> returnPage
             Page.CHAT -> Page.HOME
+            Page.MANUAL -> manualReturnPage
             Page.CONFIRM -> if ((identification?.candidates?.size ?: 0) > 1) Page.CANDIDATES else Page.HOME
             else -> Page.HOME
         }
@@ -67,7 +73,7 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun beginNew() { invalidateConfirmation(); identification = null; fields = PackageFields(); photo = null; page = Page.HOME }
-    fun reportPhotoFailure() { retry = null; canRetry = false; fail("Не удалось открыть фото", "Выберите другое фото или введите название вручную.", Page.HOME) }
+    fun reportPhotoFailure() { retry = null; canRetry = false; fail("Не удалось открыть фото", "Выберите другое фото или введите название вручную.", page) }
 
     private fun perform(label: String, retryAction: () -> Unit, requiresNetwork: Boolean = !demo, action: suspend () -> Unit) {
         if (busy) return
@@ -96,10 +102,16 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     private fun fail(title: String, text: String, previous: Page) { errorTitle = title; error = text; returnPage = previous; page = Page.ERROR }
     fun retryRequest() { if (!busy) { page = returnPage; retry?.invoke() } }
 
-    fun identifyPhoto(uri: Uri) {
+    fun identifyPhoto(uri: Uri) = identifyPhoto(uri, page == Page.MANUAL || (page == Page.ERROR && returnPage == Page.MANUAL))
+
+    private fun identifyPhoto(uri: Uri, fillForm: Boolean) {
         if (busy) return
-        invalidateConfirmation(); identification = null; photo = uri
-        perform("Читаем название и дозировку с фото…", { identifyPhoto(uri) }) {
+        if (!fillForm) {
+            invalidateConfirmation()
+            identification = null
+            photo = uri
+        }
+        perform("Читаем данные с упаковки…", { identifyPhoto(uri, fillForm) }) {
             val result = if (demo) demoIdentification() else {
                 val context = getApplication<Application>()
                 val bytes = withContext(Dispatchers.IO) {
@@ -114,7 +126,19 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
                 }
                 MedboxApi(server).identifyPhoto(bytes, context.contentResolver.getType(uri) ?: "image/jpeg")
             }
-            acceptIdentification(result)
+            if (fillForm) {
+                val extracted = result.fields
+                if (listOf(extracted.name, extracted.strength, extracted.form, extracted.manufacturer).all { it.isBlank() }) {
+                    fail("Не удалось прочитать упаковку", "Попробуйте другое фото или заполните данные вручную.", Page.MANUAL)
+                } else {
+                    editFields(extracted)
+                    identification = null
+                    photo = uri
+                    page = Page.MANUAL
+                }
+            } else {
+                acceptIdentification(result)
+            }
         }
     }
     fun searchFields() {

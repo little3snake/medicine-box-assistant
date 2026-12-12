@@ -177,7 +177,11 @@ private fun MedicineApp(model: MedicineViewModel) {
                     }
                     Page.MANUAL -> {
                         item { BackAction(model) }
-                        item { Title("Данные с упаковки", "Перепишите название. Дозировка и производитель помогут различить похожие варианты.") }
+                        item { Title("Данные с упаковки", "Заполните по фото или введите название вручную.") }
+                        item { ActionGroup {
+                            SecondaryAction("Заполнить по фото", ::takePhoto, Icons.Outlined.PhotoCamera)
+                            TextButton(onClick = { gallery.launch("image/*") }) { Text("Выбрать фото из галереи") }
+                        } }
                         item { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Field("Название лекарства", model.fields.name) { model.editFields(model.fields.copy(name = it)) }
                             Field("Дозировка на упаковке", model.fields.strength) { model.editFields(model.fields.copy(strength = it)) }
@@ -225,7 +229,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Title("Чат", "Выберите упаковку для вопроса по инструкции или напишите свой вопрос ниже.")
                                     PrimaryAction("Выбрать из аптечки", { model.navigate(Page.CABINET) }, Icons.Outlined.Inventory2)
-                                    SecondaryAction("Найти лекарство", { model.navigate(Page.HOME) }, Icons.Outlined.Search)
+                                    SecondaryAction("Найти лекарство", { model.navigate(Page.MANUAL) }, Icons.Outlined.Search)
                                 }
                             }
                             generalQuestions.asReversed().forEach { question ->
@@ -240,7 +244,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item {
                                 Column {
                                     SelectedProduct(product)
-                                    TextButton(onClick = { model.navigate(Page.HOME) }) { Text("Сменить упаковку") }
+                                    TextButton(onClick = { model.navigate(Page.MANUAL) }) { Text("Сменить упаковку") }
                                     TextButton(onClick = model::detachPackage) { Text("Убрать упаковку") }
                                 }
                             }

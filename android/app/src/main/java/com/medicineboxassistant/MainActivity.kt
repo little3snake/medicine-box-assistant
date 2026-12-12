@@ -225,7 +225,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Title("Чат", "Выберите упаковку для вопроса по инструкции или напишите свой вопрос ниже.")
                                     PrimaryAction("Выбрать из аптечки", { model.navigate(Page.CABINET) }, Icons.Outlined.Inventory2)
-                                    SecondaryAction("Найти лекарство", { model.navigate(Page.MANUAL) }, Icons.Outlined.Search)
+                                    SecondaryAction("Найти лекарство", { model.navigate(Page.HOME) }, Icons.Outlined.Search)
                                 }
                             }
                             generalQuestions.asReversed().forEach { question ->
@@ -240,7 +240,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item {
                                 Column {
                                     SelectedProduct(product)
-                                    TextButton(onClick = { model.navigate(Page.MANUAL) }) { Text("Сменить упаковку") }
+                                    TextButton(onClick = { model.navigate(Page.HOME) }) { Text("Сменить упаковку") }
                                     TextButton(onClick = model::detachPackage) { Text("Убрать упаковку") }
                                 }
                             }

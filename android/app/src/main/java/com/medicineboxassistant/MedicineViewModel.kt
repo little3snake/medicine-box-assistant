@@ -62,6 +62,10 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     }
     fun editFields(value: PackageFields) { fields = value; invalidateConfirmation() }
     private fun invalidateConfirmation() { confirmed = false; product = null; entries = emptyList(); leaflet = null; question = "" }
+    fun detachPackage() {
+        if (!busy) invalidateConfirmation()
+    }
+
     fun beginNew() { invalidateConfirmation(); identification = null; fields = PackageFields(); photo = null; page = Page.HOME }
     fun reportPhotoFailure() { retry = null; canRetry = false; fail("Не удалось открыть фото", "Выберите другое фото или введите название вручную.", Page.HOME) }
 

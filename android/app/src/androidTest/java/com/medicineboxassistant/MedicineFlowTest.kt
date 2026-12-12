@@ -39,7 +39,7 @@ class MedicineFlowTest {
         compose.onNodeWithText("Сохранить в аптечку").performClick()
         compose.onNodeWithText("Сохранить", substring = false).performClick()
         compose.activityRule.scenario.recreate()
-        compose.onNodeWithText("Моя аптечка").performClick()
+        compose.onNodeWithText("Аптечка").performClick()
         compose.onNodeWithText("Срок годности не указан").assertExists()
         compose.onNodeWithText("Открыть упаковку").performScrollTo().performClick()
         compose.onNodeWithText("Отправить вопрос").assertDoesNotExist()

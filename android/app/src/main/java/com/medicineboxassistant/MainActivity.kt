@@ -9,6 +9,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
@@ -147,18 +150,12 @@ private fun MedicineApp(model: MedicineViewModel) {
                 if (model.demo) item { Label("Демо · учебные данные, API не вызывается") }
                 when (model.page) {
                     Page.HOME -> {
-                        item { Title("Инструкция к вашему лекарству", "Добавьте фото упаковки, чтобы узнать о препарате.") }
+                        item { Title("Найти лекарство", "Добавьте фото упаковки.") }
                         item { PackageIllustration() }
                         item { ActionGroup {
                             PrimaryAction("Сфотографировать упаковку", ::takePhoto, Icons.Outlined.PhotoCamera)
                             SecondaryAction("Выбрать фото", { gallery.launch("image/*") }, Icons.Outlined.Image)
                             TextButton(onClick = { model.navigate(Page.MANUAL) }, modifier = Modifier.fillMaxWidth()) { Text("Найти по названию") }
-                        } }
-                        item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Как это работает", fontWeight = FontWeight.SemiBold)
-                            Step(1, "Добавьте фото упаковки")
-                            Step(2, "Проверьте название и дозировку")
-                            Step(3, "Задайте вопрос об инструкции")
                         } }
                     }
                     Page.MANUAL -> {
@@ -206,9 +203,20 @@ private fun MedicineApp(model: MedicineViewModel) {
                     }
                     Page.CHAT -> {
                         val product = model.product
-                        item { BackAction(model, "Другое лекарство") }
+                        if (!model.confirmed || product == null) item {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Title("Чат", "Выберите упаковку, чтобы задать вопрос по её инструкции.")
+                                PrimaryAction("Выбрать из аптечки", { model.navigate(Page.CABINET) }, Icons.Outlined.Inventory2)
+                                SecondaryAction("Найти лекарство", { model.navigate(Page.HOME) }, Icons.Outlined.Search)
+                            }
+                        }
                         if (product != null && model.confirmed) {
-                            item { SelectedProduct(product) }
+                            item {
+                                Column {
+                                    SelectedProduct(product)
+                                    TextButton(onClick = model::beginNew) { Text("Сменить упаковку") }
+                                }
+                            }
                             if (model.entries.isEmpty()) {
                                 item { Title("Что хотите узнать?", "Выберите вопрос или напишите свой внизу.") }
                                 item { ActionGroup {
@@ -238,13 +246,16 @@ private fun MedicineApp(model: MedicineViewModel) {
                     Page.CABINET -> {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Моя аптечка", style = MaterialTheme.typography.headlineSmall)
-                                PlacePicker(model.places, model.selectedPlace, onSelect = {
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Моя аптечка", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                                    PlacePicker(model.places, model.selectedPlace, onSelect = {
                                     model.selectPlace(it)
                                     allPlaces = false
                                 }, allPlaces = allPlaces, onAllPlaces = { allPlaces = true },
-                                    onAddPlace = { addPlace = true })
-                                Field("Поиск по всем аптечкам", query) { query = it }
+                                    onAddPlace = { addPlace = true }, compact = true)
+                                }
+                                if (model.cabinetResults("", true).isNotEmpty()) Field("Найти лекарство", query) { query = it }
                             }
                         }
                         val results = model.cabinetResults(query, allPlaces)
@@ -258,7 +269,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                                     Text(item.product.label, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                                     Label(if (item.demo) "Демозапись" else "Сохранённая упаковка")
                                     SecondaryAction("Открыть упаковку", { model.openSaved(item) })
-                                    Label(item.place)
+                                    if (allPlaces || query.isNotBlank()) Label(item.place)
                                     Label(item.expiry?.let { "Годен до: $it" } ?: "Срок годности не указан")
                                     TextButton(onClick = { editingPackage = item; showPackage = true }) { Text("Изменить место или срок") }
                                     TextButton(onClick = { deleteItem = item }) { Text("Удалить из аптечки") }
@@ -314,6 +325,7 @@ private fun MedicineApp(model: MedicineViewModel) {
         dismissButton = { TextButton(onClick = { deleteItem = null }) { Text("Отмена") } }) }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun PlacePicker(
     places: List<String>,
     selected: String,
@@ -321,17 +333,21 @@ private fun MedicineApp(model: MedicineViewModel) {
     allPlaces: Boolean = false,
     onAllPlaces: (() -> Unit)? = null,
     onAddPlace: (() -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = (if (compact) Modifier.widthIn(max = 150.dp) else Modifier.fillMaxWidth()).heightIn(min = 48.dp),
         ) {
-            Text(if (allPlaces) "Все аптечки" else "Место: $selected", Modifier.weight(1f))
+            Text(if (allPlaces) "Все аптечки" else selected, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Icon(Icons.Outlined.ExpandMore, contentDescription = null)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false }) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)
+                .heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+            Text("Выбрать аптечку", Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge)
             places.forEach { place ->
                 DropdownMenuItem(
                     text = { Text(place) },
@@ -351,6 +367,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text("Добавить место") }, onClick = { expanded = false; onAddPlace() })
             }
+        }
         }
     }
 }
@@ -548,11 +565,17 @@ private fun MedicineApp(model: MedicineViewModel) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(Triple("Помощник", Page.HOME, Icons.Outlined.ChatBubbleOutline),
-                    Triple("Моя аптечка", Page.CABINET, Icons.Outlined.Inventory2)).forEach { (text, page, icon) ->
-                    val active = if (page == Page.HOME) model.page != Page.CABINET else model.page == Page.CABINET
+                listOf(Triple("Поиск", Page.HOME, Icons.Outlined.Search),
+                    Triple("Аптечка", Page.CABINET, Icons.Outlined.Inventory2),
+                    Triple("Чат", Page.CHAT, Icons.Outlined.ChatBubbleOutline)).forEach { (text, page, icon) ->
+                    val active = page == when (model.page) {
+                        Page.CABINET -> Page.CABINET
+                        Page.CHAT, Page.LEAFLET -> Page.CHAT
+                        else -> Page.HOME
+                    }
                     TextButton(onClick = { model.navigate(page) }, enabled = !model.busy,
-                        modifier = Modifier.weight(1f).heightIn(min = 64.dp), shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics { selected = active }, shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.textButtonColors(
                             containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                             contentColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)) {

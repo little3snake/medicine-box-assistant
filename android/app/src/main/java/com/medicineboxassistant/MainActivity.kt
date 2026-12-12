@@ -92,6 +92,15 @@ private fun MedicineApp(model: MedicineViewModel) {
     var addPlace by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var allPlaces by rememberSaveable { mutableStateOf(false) }
+    var generalChat by rememberSaveable { mutableStateOf(false) }
+    var generalQuestion by rememberSaveable { mutableStateOf("") }
+    var generalQuestions by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    fun sendGeneral(text: String) {
+        val question = text.trim()
+        if (question.isEmpty()) return
+        generalQuestions = ArrayList((generalQuestions + question).takeLast(10))
+        generalQuestion = ""
+    }
     var deleteItem by remember { mutableStateOf<SavedMedicine?>(null) }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) model.identifyPhoto(uri)
@@ -131,7 +140,18 @@ private fun MedicineApp(model: MedicineViewModel) {
         },
         bottomBar = {
             Column(Modifier.navigationBarsPadding().imePadding()) {
-                if (model.page == Page.CHAT && model.confirmed) QuestionComposer(model)
+                if (model.page == Page.CHAT) {
+                    if (generalChat) {
+                        Surface(color = MaterialTheme.colorScheme.surface) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                Field("Ваш вопрос", generalQuestion) { generalQuestion = it.take(500) }
+                                TextButton(onClick = { sendGeneral(generalQuestion) }, enabled = generalQuestion.isNotBlank()) {
+                                    Text("Отправить")
+                                }
+                            }
+                        }
+                    } else if (model.confirmed) QuestionComposer(model)
+                }
                 AppNavigation(model)
             }
         }
@@ -195,7 +215,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item { ProductDetails(product) }
                             if (product.sample) item { Label("Учебный образец. Медицинские ответы по нему недоступны.") }
                             item { ActionGroup {
-                                PrimaryAction("Всё совпадает, продолжить", model::confirm, Icons.Outlined.Check)
+                                PrimaryAction("Всё совпадает, продолжить", { generalChat = false; model.confirm() }, Icons.Outlined.Check)
                                 SecondaryAction("Исправить данные", { model.navigate(Page.MANUAL) })
                                 TextButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать другое фото") }
                             } }
@@ -203,21 +223,43 @@ private fun MedicineApp(model: MedicineViewModel) {
                     }
                     Page.CHAT -> {
                         val product = model.product
-                        if (!model.confirmed || product == null) item {
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = generalChat, onClick = { generalChat = true },
+                                    label = { Text("Общий чат") })
+                                FilterChip(selected = !generalChat, onClick = { generalChat = false },
+                                    label = { Text("По упаковке") })
+                            }
+                        }
+                        if (generalChat) {
+                            item {
+                                Title("Общий чат", "Справочный режим. Можно спросить без выбора упаковки.")
+                                TextButton(onClick = { sendGeneral("Что делать, если у меня болит голова?") }) {
+                                    Text("Что делать при головной боли?")
+                                }
+                            }
+                            generalQuestions.asReversed().forEach { question ->
+                                item {
+                                    Exchange(ChatEntry(question, MedicineAnswer("REFER_TO_PHARMACIST",
+                                        "Общий чат пока даёт только справочную подсказку. Если вопрос о симптомах или выборе лекарства, обсудите его с врачом или фармацевтом. Чтобы прочитать инструкцию к конкретному препарату, откройте «По упаковке».",
+                                        emptyList())))
+                                }
+                            }
+                        } else if (!model.confirmed || product == null) item {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Title("Чат", "Выберите упаковку, чтобы задать вопрос по её инструкции.")
                                 PrimaryAction("Выбрать из аптечки", { model.navigate(Page.CABINET) }, Icons.Outlined.Inventory2)
                                 SecondaryAction("Найти лекарство", { model.navigate(Page.HOME) }, Icons.Outlined.Search)
                             }
                         }
-                        if (product != null && model.confirmed) {
+                        if (!generalChat && product != null && model.confirmed) {
                             item {
                                 Column {
                                     SelectedProduct(product)
                                     TextButton(onClick = model::beginNew) { Text("Сменить упаковку") }
                                 }
                             }
-                            if (model.entries.isEmpty()) {
+                            run {
                                 item { Title("Что хотите узнать?", "Выберите вопрос или напишите свой внизу.") }
                                 item { ActionGroup {
                                     listOf("Для чего применяется?", "Какие противопоказания?", "Какие побочные действия?", "Как хранить?").forEach { text ->

@@ -11,9 +11,12 @@ import java.io.ByteArrayOutputStream
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.time.LocalDate
+import java.util.UUID
 
 enum class Page { HOME, MANUAL, CANDIDATES, CONFIRM, CHAT, LEAFLET, CABINET, ERROR, SETTINGS }
-data class SavedMedicine(val product: MedicineProduct, val server: String, val demo: Boolean)
+data class SavedMedicine(val product: MedicineProduct, val server: String, val demo: Boolean,
+    val entryId: String, val place: String, val expiry: String?)
 
 /** Owns requests across rotation; no API key or medical answer is persisted on the device. */
 class MedicineViewModel(application: Application) : AndroidViewModel(application) {
@@ -39,6 +42,8 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     var demo by mutableStateOf(preferences.getBoolean("demo", true)); private set
     var server by mutableStateOf(preferences.getString("server", "http://10.0.2.2:8080")!!); private set
     var large by mutableStateOf(preferences.getBoolean("large", false)); private set
+    var places by mutableStateOf(readPlaces()); private set
+    var selectedPlace by mutableStateOf(preferences.getString("cabinet-place", null)?.takeIf { it in places } ?: places.first()); private set
     var saved by mutableStateOf(readSaved()); private set
     var connectionStatus by mutableStateOf(""); private set
     var canRetry by mutableStateOf(false); private set
@@ -153,15 +158,42 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
             page = Page.LEAFLET
         }
     }
-    fun saveProduct() {
-        val current = product ?: return
-        if (!confirmed) return
-        val item = SavedMedicine(current, server, demo)
-        saved = listOf(item) + saved.filterNot { it.product.id == current.id && it.server == server && it.demo == demo }
+    fun selectPlace(place: String) {
+        if (place !in places) return
+        selectedPlace = place
+        preferences.edit().putString("cabinet-place", place).apply()
+    }
+
+    fun addPlace(name: String): Boolean {
+        val place = name.trim()
+        if (place.isBlank() || place.length > 40 || places.any { it.equals(place, ignoreCase = true) }) return false
+        places = places + place
+        preferences.edit().putString("cabinet-places", JSONArray(places).toString()).apply()
+        selectPlace(place)
+        return true
+    }
+
+    fun savePackage(place: String, expiry: LocalDate?, existing: SavedMedicine? = null) {
+        if (place !in places) return
+        if (existing == null) {
+            val current = product?.takeIf { confirmed } ?: return
+            saved = listOf(SavedMedicine(current, server, demo, UUID.randomUUID().toString(), place, expiry?.toString())) + saved
+        } else {
+            saved = saved.map { if (it.entryId == existing.entryId) it.copy(place = place, expiry = expiry?.toString()) else it }
+        }
         persistSaved()
     }
-    fun isSaved() = saved.any { it.product.id == product?.id && it.server == server && it.demo == demo }
-    fun removeSaved(item: SavedMedicine) { saved = saved - item; persistSaved() }
+
+    fun cabinetResults(query: String, allPlaces: Boolean): List<SavedMedicine> {
+        val term = query.trim()
+        return saved.filter {
+            it.server == server && it.demo == demo &&
+                (allPlaces || term.isNotEmpty() || it.place == selectedPlace) &&
+                it.product.label.contains(term, ignoreCase = true)
+        }.sortedBy { it.place != selectedPlace }
+    }
+
+    fun removeSaved(item: SavedMedicine) { saved = saved.filterNot { it.entryId == item.entryId }; persistSaved() }
     fun openSaved(item: SavedMedicine) {
         if (busy) return
         // Never silently switch servers or promote demo records to real data.
@@ -192,14 +224,22 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
         val data = JSONArray()
         saved.forEach { item -> data.put(JSONObject().put("id", item.product.id).put("name", item.product.name)
             .put("strength", item.product.strength).put("form", item.product.form).put("manufacturer", item.product.manufacturer)
-            .put("sample", item.product.sample).put("server", item.server).put("demo", item.demo)) }
+            .put("sample", item.product.sample).put("server", item.server).put("demo", item.demo).put("entryId", item.entryId).put("place", item.place)
+            .put("expiry", item.expiry ?: JSONObject.NULL)) }
         preferences.edit().putString("saved", data.toString()).apply()
     }
+    private fun readPlaces(): List<String> = runCatching {
+        val data = JSONArray(preferences.getString("cabinet-places", "[]"))
+        listOf("Дом") + (0 until data.length()).map { data.getString(it) }.filter { it != "Дом" }
+    }.getOrDefault(listOf("Дом"))
+
     private fun readSaved(): List<SavedMedicine> = runCatching {
         val data = JSONArray(preferences.getString("saved", "[]"))
         (0 until data.length()).map { val item = data.getJSONObject(it)
             SavedMedicine(MedicineProduct(item.getString("id"), item.getString("name"), item.optString("strength"),
-                item.optString("form"), item.optString("manufacturer"), item.optBoolean("sample")), item.getString("server"), item.getBoolean("demo")) }
+                item.optString("form"), item.optString("manufacturer"), item.optBoolean("sample")), item.getString("server"), item.getBoolean("demo"),
+                item.optString("entryId", "legacy-$it"), item.optString("place", "Дом").takeIf { it in places } ?: "Дом",
+                if (item.isNull("expiry")) null else item.optString("expiry")) }
     }.getOrDefault(emptyList())
     private val demoProduct = MedicineProduct("demo-package", "Пример препарата", "20 мг", "Таблетки", "Пример Фарм", true)
     private fun demoIdentification(value: PackageFields = PackageFields("Пример препарата", "20 мг", "Таблетки", "Пример Фарм")) =

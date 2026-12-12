@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -83,6 +84,11 @@ private fun MedicineApp(model: MedicineViewModel) {
             localNetworkPermission.launch(LocalServerAccess.PERMISSION)
         }
     }
+    var showPackage by remember { mutableStateOf(false) }
+    var editingPackage by remember { mutableStateOf<SavedMedicine?>(null) }
+    var addPlace by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var allPlaces by rememberSaveable { mutableStateOf(false) }
     var deleteItem by remember { mutableStateOf<SavedMedicine?>(null) }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) model.identifyPhoto(uri)
@@ -217,8 +223,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             } }
                             item { ActionGroup {
                                 SecondaryAction("Открыть инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
-                                SecondaryAction(if (model.isSaved()) "Сохранено в аптечке" else "Сохранить в аптечку", model::saveProduct,
-                                    if (model.isSaved()) Icons.Outlined.Check else Icons.Outlined.BookmarkBorder, !model.isSaved())
+                                SecondaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
                             } }
                         }
                     }
@@ -231,18 +236,27 @@ private fun MedicineApp(model: MedicineViewModel) {
                         }
                     }
                     Page.CABINET -> {
-                        item { Title("Моя аптечка", "Сохранённые упаковки. Инструкции загружаются с сервера при открытии.") }
-                        if (model.saved.isEmpty()) {
-                            item { Text("Пока нет сохранённых лекарств", fontSize = 21.sp, fontWeight = FontWeight.SemiBold) }
-                            item { Text("Добавьте упаковку. После подтверждения её можно сохранить здесь.") }
-                            item { PrimaryAction("Добавить лекарство", model::beginNew) }
+                        item {
+                            Title("Моя аптечка", "Текущее место: ${model.selectedPlace}")
+                            PlacePicker(model.places, model.selectedPlace, model::selectPlace)
+                            TextButton(onClick = { addPlace = true }) { Text("Добавить место") }
+                            TextButton(onClick = { allPlaces = !allPlaces }) {
+                                Text(if (allPlaces) "Показать только выбранное место" else "Показать все аптечки")
+                            }
+                            Field("Поиск по всем аптечкам", query) { query = it }
+                            TextButton(onClick = model::beginNew) { Text("Добавить лекарство") }
                         }
-                        model.saved.forEach { item -> item(key = "${item.server}-${item.demo}-${item.product.id}") {
+                        val results = model.cabinetResults(query, allPlaces)
+                        if (results.isEmpty()) item { Text("Подходящих упаковок нет") }
+                        results.forEach { item -> item(key = item.entryId) {
                             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
                                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(item.product.label, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                                     Label(if (item.demo) "Демозапись" else "Сохранённая упаковка")
                                     SecondaryAction("Открыть упаковку", { model.openSaved(item) })
+                                    Label(item.place)
+                                    Label(item.expiry?.let { "Годен до: $it" } ?: "Срок годности не указан")
+                                    TextButton(onClick = { editingPackage = item; showPackage = true }) { Text("Изменить место или срок") }
                                     TextButton(onClick = { deleteItem = item }) { Text("Удалить из аптечки") }
                                 }
                             }
@@ -267,9 +281,70 @@ private fun MedicineApp(model: MedicineViewModel) {
             }
         }
     }
+    if (showPackage) {
+        PackageDialog(model.places, editingPackage?.place ?: model.selectedPlace, editingPackage?.expiry,
+            onDismiss = { showPackage = false; editingPackage = null },
+            onSave = { place, expiry ->
+                model.savePackage(place, expiry, editingPackage)
+                showPackage = false
+                editingPackage = null
+                model.selectPlace(place)
+                model.navigate(Page.CABINET)
+            })
+    }
+    if (addPlace) {
+        var name by rememberSaveable { mutableStateOf("") }
+        var invalid by rememberSaveable { mutableStateOf(false) }
+        AlertDialog(onDismissRequest = { addPlace = false }, title = { Text("Добавить место") },
+            text = {
+                Column {
+                    Field("Название места", name) { name = it; invalid = false }
+                    if (invalid) Text("Введите новое название длиной до 40 символов.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { if (model.addPlace(name)) addPlace = false else invalid = true }) { Text("Добавить") } },
+            dismissButton = { TextButton(onClick = { addPlace = false }) { Text("Отмена") } })
+    }
     deleteItem?.let { item -> AlertDialog(onDismissRequest = { deleteItem = null }, title = { Text("Удалить упаковку?") },
         text = { Text(item.product.label) }, confirmButton = { TextButton(onClick = { model.removeSaved(item); deleteItem = null }) { Text("Удалить") } },
         dismissButton = { TextButton(onClick = { deleteItem = null }) { Text("Отмена") } }) }
+}
+
+@Composable private fun PlacePicker(places: List<String>, selected: String, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) { Text("Место: $selected") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            places.forEach { place ->
+                DropdownMenuItem(text = { Text(place) }, onClick = { onSelect(place); expanded = false })
+            }
+        }
+    }
+}
+
+@Composable private fun PackageDialog(
+    places: List<String>, defaultPlace: String, defaultExpiry: String?, onDismiss: () -> Unit,
+    onSave: (String, java.time.LocalDate?) -> Unit,
+) {
+    var place by rememberSaveable { mutableStateOf(defaultPlace) }
+    var expiry by rememberSaveable { mutableStateOf(defaultExpiry.orEmpty()) }
+    var invalid by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Данные упаковки") },
+        text = {
+            Column {
+                PlacePicker(places, place) { place = it }
+                Field("Годен до (ГГГГ-ММ-ДД, необязательно)", expiry) { expiry = it; invalid = false }
+                if (invalid) Text("Введите дату в формате ГГГГ-ММ-ДД, например 2027-05-31.")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val value = expiry.trim()
+                val date = runCatching { java.time.LocalDate.parse(value) }.getOrNull()
+                if (value.isNotEmpty() && date == null) invalid = true else onSave(place, date)
+            }) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } })
 }
 
 @Composable private fun Title(title: String, subtitle: String) {

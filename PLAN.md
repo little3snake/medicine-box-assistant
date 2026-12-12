@@ -210,3 +210,8 @@ preserved outside the repository in `tmp/medicine-local-planning-backup` under t
 Integration prerequisites owned by the backend/data track: expose Catalogue and Retriever as Spring
 beans, stable passage IDs, official leaflets, and identification endpoints with a real vision call.
 While these are absent, answer endpoints return 503 and the Android demo stays explicitly labelled.
+
+## Local cabinets
+Implement the approved account-free cabinet in Android preferences. Preserve old
+entries under Home, allow multiple physical packages, and show local search with
+the selected place first. Leave model evaluation for a separate session.

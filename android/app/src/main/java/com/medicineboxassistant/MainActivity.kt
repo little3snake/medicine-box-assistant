@@ -237,17 +237,21 @@ private fun MedicineApp(model: MedicineViewModel) {
                     }
                     Page.CABINET -> {
                         item {
-                            Title("Моя аптечка", "Текущее место: ${model.selectedPlace}")
-                            PlacePicker(model.places, model.selectedPlace, model::selectPlace)
-                            TextButton(onClick = { addPlace = true }) { Text("Добавить место") }
-                            TextButton(onClick = { allPlaces = !allPlaces }) {
-                                Text(if (allPlaces) "Показать только выбранное место" else "Показать все аптечки")
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Моя аптечка", style = MaterialTheme.typography.headlineSmall)
+                                PlacePicker(model.places, model.selectedPlace, onSelect = {
+                                    model.selectPlace(it)
+                                    allPlaces = false
+                                }, allPlaces = allPlaces, onAllPlaces = { allPlaces = true },
+                                    onAddPlace = { addPlace = true })
+                                Field("Поиск по всем аптечкам", query) { query = it }
                             }
-                            Field("Поиск по всем аптечкам", query) { query = it }
-                            TextButton(onClick = model::beginNew) { Text("Добавить лекарство") }
                         }
                         val results = model.cabinetResults(query, allPlaces)
-                        if (results.isEmpty()) item { Text("Подходящих упаковок нет") }
+                        if (results.isEmpty()) item {
+                            Text(if (query.isBlank()) "Здесь пока нет упаковок" else "По этому запросу ничего не найдено")
+                        }
+                        item { PrimaryAction("Добавить лекарство", model::beginNew) }
                         results.forEach { item -> item(key = item.entryId) {
                             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
                                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -302,7 +306,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                     if (invalid) Text("Введите новое название длиной до 40 символов.")
                 }
             },
-            confirmButton = { TextButton(onClick = { if (model.addPlace(name)) addPlace = false else invalid = true }) { Text("Добавить") } },
+            confirmButton = { TextButton(onClick = { if (model.addPlace(name)) { addPlace = false; allPlaces = false } else invalid = true }) { Text("Добавить") } },
             dismissButton = { TextButton(onClick = { addPlace = false }) { Text("Отмена") } })
     }
     deleteItem?.let { item -> AlertDialog(onDismissRequest = { deleteItem = null }, title = { Text("Удалить упаковку?") },
@@ -310,13 +314,42 @@ private fun MedicineApp(model: MedicineViewModel) {
         dismissButton = { TextButton(onClick = { deleteItem = null }) { Text("Отмена") } }) }
 }
 
-@Composable private fun PlacePicker(places: List<String>, selected: String, onSelect: (String) -> Unit) {
+@Composable private fun PlacePicker(
+    places: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    allPlaces: Boolean = false,
+    onAllPlaces: (() -> Unit)? = null,
+    onAddPlace: (() -> Unit)? = null,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }) { Text("Место: $selected") }
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+            Text(if (allPlaces) "Все аптечки" else "Место: $selected", Modifier.weight(1f))
+            Icon(Icons.Outlined.ExpandMore, contentDescription = null)
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             places.forEach { place ->
-                DropdownMenuItem(text = { Text(place) }, onClick = { onSelect(place); expanded = false })
+                DropdownMenuItem(
+                    text = { Text(place) },
+                    onClick = { expanded = false; onSelect(place) },
+                    trailingIcon = if (!allPlaces && place == selected) {
+                        { Icon(Icons.Outlined.Check, contentDescription = "Выбрано") }
+                    } else null,
+                )
+            }
+            if (onAllPlaces != null) {
+                DropdownMenuItem(text = { Text("Все аптечки") }, onClick = { expanded = false; onAllPlaces() },
+                    trailingIcon = if (allPlaces) {
+                        { Icon(Icons.Outlined.Check, contentDescription = "Выбрано") }
+                    } else null)
+            }
+            if (onAddPlace != null) {
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text("Добавить место") }, onClick = { expanded = false; onAddPlace() })
             }
         }
     }
@@ -332,7 +365,7 @@ private fun MedicineApp(model: MedicineViewModel) {
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Данные упаковки") },
         text = {
             Column {
-                PlacePicker(places, place) { place = it }
+                PlacePicker(places, place, onSelect = { place = it })
                 Field("Годен до (ГГГГ-ММ-ДД, необязательно)", expiry) { expiry = it; invalid = false }
                 if (invalid) Text("Введите дату в формате ГГГГ-ММ-ДД, например 2027-05-31.")
             }

@@ -40,7 +40,7 @@ public final class AnswerService {
             throw new IllegalArgumentException("Вопрос должен содержать от 1 до 2000 символов.");
         }
         String question = request.question().strip();
-        verifiedLeaflet(variantId, language(request.lang()));
+        Leaflet source = verifiedLeaflet(variantId, language(request.lang()));
         if (PERSONAL.matcher(question).find()) return referral();
         List<Passage> passages = retriever.retrieve(variantId, language(request.lang()), question, 5).passages();
         if (passages.isEmpty()) return insufficient();
@@ -67,6 +67,11 @@ public final class AnswerService {
             Passage passage = allowed.get(quote.passageId());
             if (passage == null || quote.text() == null || quote.text().isBlank()
                     || !passage.text().contains(quote.text()) || !https(passage.sourceUrl())) return insufficient();
+            boolean belongsToSource = source.sourceUrl().equals(passage.sourceUrl())
+                    && source.sections().stream().anyMatch(section ->
+                            passage.passageId().equals(section.passageId())
+                                    && section.text().contains(quote.text()));
+            if (!belongsToSource) return insufficient();
             if (seen.add(quote.passageId() + "\n" + quote.text())) {
                 verified.add(new Quote(passage.passageId(), passage.title(), quote.text(), passage.sourceUrl()));
             }

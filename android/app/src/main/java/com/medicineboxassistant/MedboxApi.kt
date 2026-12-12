@@ -14,7 +14,7 @@ data class PackageFields(val name: String = "", val strength: String = "", val f
 }
 data class ProductCandidate(val variantId: String, val label: String)
 data class Identification(val fields: PackageFields, val candidates: List<ProductCandidate>, val clarify: Boolean)
-data class Evidence(val section: String, val text: String, val sourceUrl: String)
+data class Evidence(val passageId: String, val section: String, val text: String, val sourceUrl: String)
 data class MedicineAnswer(val status: String, val answer: String, val quotes: List<Evidence>)
 data class ChatEntry(val question: String, val response: MedicineAnswer)
 
@@ -77,7 +77,7 @@ class MedboxApi(private val baseUrl: String) {
         val quotes = result.optJSONArray("quotes") ?: JSONArray()
         MedicineAnswer(status, result.getString("answer"), (0 until quotes.length()).map {
             val quote = quotes.getJSONObject(it)
-            Evidence(quote.getString("section"), quote.getString("text"), quote.getString("sourceUrl"))
+            Evidence(quote.optString("passageId"), quote.getString("section"), quote.getString("text"), quote.getString("sourceUrl"))
         })
     }
 

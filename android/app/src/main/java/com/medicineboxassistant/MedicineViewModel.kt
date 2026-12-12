@@ -177,12 +177,17 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
             entries = entries + ChatEntry(trimmed, response); question = ""; page = Page.CHAT
         }
     }
-    fun openLeaflet() {
+    var focusedPassage by mutableStateOf<String?>(null); private set
+
+    fun openLeaflet() = openLeaflet(null)
+
+    fun openLeaflet(passageId: String?) {
         val current = product ?: return
         if (!confirmed) return
-        perform("Загружаем инструкцию…", { openLeaflet() }) {
+        perform("Загружаем инструкцию…", { openLeaflet(passageId) }) {
             leaflet = if (demo) MedicineLeaflet("", listOf(LeafletSection("demo", "Учебный пример", "Здесь появится текст официальной инструкции. Демо не содержит медицинских сведений.")))
                 else { require(!current.sample) { "Это учебный образец. Официальная инструкция пока не добавлена." }; MedboxApi(server).leaflet(current.id) }
+            focusedPassage = passageId
             page = Page.LEAFLET
         }
     }

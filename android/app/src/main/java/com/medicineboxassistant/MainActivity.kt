@@ -250,7 +250,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             }
                             // Latest exchange first, so the new answer remains visible without a nested scroll view.
                             model.entries.asReversed().forEachIndexed { index, entry -> item(key = "exchange-${model.entries.size - index}") {
-                                Exchange(entry)
+                                Exchange(entry) { model.openLeaflet(it) }
                             } }
                             item { ActionGroup {
                                 SecondaryAction("Открыть инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
@@ -263,7 +263,11 @@ private fun MedicineApp(model: MedicineViewModel) {
                         item { Title("Инструкция", model.product?.label.orEmpty()) }
                         model.leaflet?.let { leaflet ->
                             item { SourceLink(leaflet.sourceUrl) }
-                            leaflet.sections.forEach { section -> item(key = section.id) { EvidencePanel(section.title, section.text) } }
+                            leaflet.sections.sortedBy { it.id != model.focusedPassage }.forEach { section ->
+                                item(key = section.id) {
+                                    EvidencePanel(section.title, section.text, initiallyExpanded = section.id == model.focusedPassage)
+                                }
+                            }
                         }
                     }
                     Page.CABINET -> {
@@ -565,7 +569,7 @@ private fun MedicineApp(model: MedicineViewModel) {
         }
     }
 }
-@Composable private fun Exchange(entry: ChatEntry) {
+@Composable private fun Exchange(entry: ChatEntry, onPassage: ((String) -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Surface(Modifier.align(Alignment.End).fillMaxWidth(.9f), color = MaterialTheme.colorScheme.primaryContainer,
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp)) {
@@ -579,12 +583,20 @@ private fun MedicineApp(model: MedicineViewModel) {
         }
         Text(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         Text(entry.response.answer, fontSize = 18.sp, lineHeight = 27.sp)
-        entry.response.quotes.forEach { EvidencePanel(it.section, it.text, it.sourceUrl) }
+        entry.response.quotes.distinctBy { it.passageId to it.section }.forEach { evidence ->
+            if (evidence.passageId.isNotEmpty() && onPassage != null) {
+                TextButton(onClick = { onPassage(evidence.passageId) }) {
+                    Text("Раздел: ${evidence.section}")
+                }
+            } else {
+                SourceLink(evidence.sourceUrl)
+            }
+        }
         HorizontalDivider()
     }
 }
-@Composable private fun EvidencePanel(title: String, text: String, sourceUrl: String = "") {
-    var expanded by remember(text) { mutableStateOf(false) }
+@Composable private fun EvidencePanel(title: String, text: String, sourceUrl: String = "", initiallyExpanded: Boolean = false) {
+    var expanded by remember(text, initiallyExpanded) { mutableStateOf(initiallyExpanded) }
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(10.dp)) {

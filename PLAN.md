@@ -215,3 +215,6 @@ While these are absent, answer endpoints return 503 and the Android demo stays e
 Implement the approved account-free cabinet in Android preferences. Preserve old
 entries under Home, allow multiple physical packages, and show local search with
 the selected place first. Leave model evaluation for a separate session.
+
+## Answer and evidence completion
+Verify selected passages against the confirmed source. Expose linked sections in Android without repeating the same quote. Verify with deterministic tests before live model evaluation.

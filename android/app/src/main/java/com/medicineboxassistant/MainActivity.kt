@@ -141,16 +141,13 @@ private fun MedicineApp(model: MedicineViewModel) {
         bottomBar = {
             Column(Modifier.navigationBarsPadding().imePadding()) {
                 if (model.page == Page.CHAT) {
-                    if (!model.confirmed) {
-                        Surface(color = MaterialTheme.colorScheme.surface) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                                Field("Ваш вопрос", generalQuestion) { generalQuestion = it.take(500) }
-                                TextButton(onClick = { sendGeneral(generalQuestion) }, enabled = generalQuestion.isNotBlank()) {
-                                    Text("Отправить")
-                                }
-                            }
-                        }
-                    } else if (model.confirmed) QuestionComposer(model)
+                    QuestionComposer(
+                        question = if (model.confirmed) model.question else generalQuestion,
+                        onChange = { if (model.confirmed) model.question = it.take(2000) else generalQuestion = it.take(500) },
+                        onSend = { if (model.confirmed) model.ask() else sendGeneral(generalQuestion) },
+                        onSuggestion = if (model.confirmed) { text -> model.ask(text) } else null,
+                        busy = model.busy,
+                    )
                 }
                 AppNavigation(model)
             }
@@ -225,8 +222,11 @@ private fun MedicineApp(model: MedicineViewModel) {
                         val product = model.product
                         if (!model.confirmed) {
                             item {
-                                Title("Чат", "Напишите вопрос или прикрепите упаковку для ответа по инструкции.")
-                                PrimaryAction("Выбрать лекарство", { model.navigate(Page.MANUAL) }, Icons.Outlined.Search)
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Title("Чат", "Выберите упаковку для вопроса по инструкции или напишите свой вопрос ниже.")
+                                    PrimaryAction("Выбрать из аптечки", { model.navigate(Page.CABINET) }, Icons.Outlined.Inventory2)
+                                    SecondaryAction("Найти лекарство", { model.navigate(Page.MANUAL) }, Icons.Outlined.Search)
+                                }
                             }
                             generalQuestions.asReversed().forEach { question ->
                                 item {
@@ -519,23 +519,45 @@ private fun MedicineApp(model: MedicineViewModel) {
         }
     }
 }
-@Composable private fun QuestionComposer(model: MedicineViewModel) {
+@Composable private fun QuestionComposer(
+    question: String,
+    onChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onSuggestion: ((String) -> Unit)?,
+    busy: Boolean,
+) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Для чего применяется?", "Противопоказания", "Побочные действия", "Как хранить?").forEach { question ->
-                    SuggestionChip(onClick = { model.ask(question) }, label = { Text(question) },
-                        enabled = !model.busy, modifier = Modifier.heightIn(min = 48.dp))
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (onSuggestion != null) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("Для чего применяется?", "Противопоказания", "Побочные действия", "Как хранить?").forEach { suggestion ->
+                        SuggestionChip(
+                            onClick = { onSuggestion(suggestion) },
+                            label = { Text(suggestion, fontSize = 16.sp) },
+                            enabled = !busy,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
                 }
             }
-            Text("Ваш вопрос об инструкции", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            OutlinedTextField(model.question, { if (it.length <= 2000) model.question = it },
-                placeholder = { Text("Например, как хранить?") },
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Ваш вопрос об инструкции" },
-                colors = inputColors(), shape = RoundedCornerShape(12.dp), maxLines = 3, enabled = !model.busy)
-            PrimaryAction("Отправить вопрос", { model.ask() }, Icons.Outlined.ArrowUpward, model.question.isNotBlank() && !model.busy)
-            Disclaimer()
+            OutlinedTextField(
+                value = question,
+                onValueChange = onChange,
+                label = { Text("Ваш вопрос", fontSize = 16.sp) },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
+                modifier = Modifier.fillMaxWidth(),
+                colors = inputColors(),
+                shape = RoundedCornerShape(12.dp),
+                maxLines = 3,
+                enabled = !busy,
+            )
+            PrimaryAction("Отправить вопрос", onSend, Icons.Outlined.ArrowUpward, question.isNotBlank() && !busy)
         }
     }
 }

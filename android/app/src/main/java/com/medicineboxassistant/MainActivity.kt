@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -225,11 +226,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                         if (!model.confirmed) {
                             item {
                                 Title("Чат", "Напишите вопрос или прикрепите упаковку для ответа по инструкции.")
-                                TextButton(onClick = { model.navigate(Page.CABINET) }) { Text("Выбрать из аптечки") }
-                                TextButton(onClick = { model.navigate(Page.HOME) }) { Text("Найти лекарство") }
-                                TextButton(onClick = { sendGeneral("Что делать, если у меня болит голова?") }) {
-                                    Text("Что делать при головной боли?")
-                                }
+                                PrimaryAction("Выбрать лекарство", { model.navigate(Page.MANUAL) }, Icons.Outlined.Search)
                             }
                             generalQuestions.asReversed().forEach { question ->
                                 item {
@@ -243,17 +240,9 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item {
                                 Column {
                                     SelectedProduct(product)
-                                    TextButton(onClick = model::beginNew) { Text("Сменить упаковку") }
+                                    TextButton(onClick = { model.navigate(Page.MANUAL) }) { Text("Сменить упаковку") }
                                     TextButton(onClick = model::detachPackage) { Text("Убрать упаковку") }
                                 }
-                            }
-                            run {
-                                item { Title("Что хотите узнать?", "Выберите вопрос или напишите свой внизу.") }
-                                item { ActionGroup {
-                                    listOf("Для чего применяется?", "Какие противопоказания?", "Какие побочные действия?", "Как хранить?").forEach { text ->
-                                        SecondaryAction(text, { model.ask(text) }, Icons.Outlined.ChevronRight)
-                                    }
-                                } }
                             }
                             // Latest exchange first, so the new answer remains visible without a nested scroll view.
                             model.entries.asReversed().forEachIndexed { index, entry -> item(key = "exchange-${model.entries.size - index}") {
@@ -533,6 +522,13 @@ private fun MedicineApp(model: MedicineViewModel) {
 @Composable private fun QuestionComposer(model: MedicineViewModel) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Для чего применяется?", "Противопоказания", "Побочные действия", "Как хранить?").forEach { question ->
+                    SuggestionChip(onClick = { model.ask(question) }, label = { Text(question) },
+                        enabled = !model.busy, modifier = Modifier.heightIn(min = 48.dp))
+                }
+            }
             Text("Ваш вопрос об инструкции", fontSize = 15.sp, fontWeight = FontWeight.Medium)
             OutlinedTextField(model.question, { if (it.length <= 2000) model.question = it },
                 placeholder = { Text("Например, как хранить?") },

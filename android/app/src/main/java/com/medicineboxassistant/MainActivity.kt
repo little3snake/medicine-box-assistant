@@ -1002,11 +1002,30 @@ private fun formLabel(value: String): String = when (value) {
                         )
                         val warningsFirst = ageGroup == "Ребёнок" ||
                             pregnancy == "Беременность" || pregnancy == "Грудное вскармливание"
-                        if (warningsFirst) addAll(warnings)
-                        if (indications.contains("головная, зубная боль", ignoreCase = true)) {
-                            add("Головная и зубная боль указаны среди показаний для этой упаковки.")
+                        if (warningsFirst) {
+                            addAll(warnings)
+                            add("Обсудите с врачом, что можно использовать в вашем случае.")
+                        } else {
+                            if (indications.contains("головная, зубная боль", ignoreCase = true)) {
+                                add("Головная и зубная боль входят в показания к применению Анальгина.")
+                            }
+                            if (ageGroup == "Взрослый" && pregnancy == "Не актуально") {
+                                val dosingLines = section("Способ применения и дозы")?.text.orEmpty().lineSequence()
+                                val dosing = dosingLines.filter {
+                                    it.startsWith("Препарат принимают внутрь") ||
+                                        it.startsWith("Взрослым и детям старше 15 лет") ||
+                                        it.startsWith("Продолжительность приема") ||
+                                        it.startsWith("Увеличение суточной дозы")
+                                }.toList()
+                                if (dosing.size == 4) add("Справочная схема приёма: «${dosing.joinToString("\n")}»")
+                                if (section("Особые указания")?.text?.contains(
+                                        "Необходима немедленная отмена препарата и консультация врача.",
+                                    ) == true) {
+                                    add("Если на фоне приёма поднялась температура или появилось воспаление во рту или горле, прекратите приём и срочно обратитесь к врачу.")
+                                }
+                            }
+                            addAll(warnings)
                         }
-                        if (!warningsFirst) addAll(warnings)
                     }
                 }
                 Text(

@@ -94,6 +94,7 @@ private fun MedicineApp(model: MedicineViewModel) {
     var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
     val packageDetails = model.saved.firstOrNull { it.entryId == detailsId }.takeIf { model.page == Page.CABINET }
     var pickSaved by rememberSaveable { mutableStateOf(false) }
+    var pickFromAvailablePlaces by rememberSaveable { mutableStateOf(false) }
     var pickReachablePlaces by rememberSaveable { mutableStateOf(false) }
     var reachablePlaces by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     val availablePlaces = reachablePlaces?.filter { it in model.places } ?: listOf(model.selectedPlace)
@@ -104,9 +105,13 @@ private fun MedicineApp(model: MedicineViewModel) {
     var generalQuestion by rememberSaveable { mutableStateOf("") }
     var generalQuestions by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var generalAnswers by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-    fun sendGeneral(text: String) {
+    var clarification by rememberSaveable { mutableStateOf("") }
+    var clarificationInput by rememberSaveable { mutableStateOf("") }
+    fun sendGeneral(text: String, followUp: Boolean = false) {
         val question = text.trim()
         if (question.isEmpty()) return
+        val previousQuestion = generalQuestions.lastOrNull().orEmpty()
+        val context = if (followUp) "$previousQuestion. $question" else question
         val inventory = model.cabinetResults("", true)
             .filter { it.place in availablePlaces && !it.demo && !it.product.sample }
             .groupBy { it.place }
@@ -117,10 +122,23 @@ private fun MedicineApp(model: MedicineViewModel) {
                 "$place: " + items.map { "${it.product.name} ${it.product.strength}" }.distinct().joinToString(", ")
             }
         }
-        generalAnswers = ArrayList((generalAnswers + (
-            "$cabinetSummary\n\nВы можете выбрать лекарство и спросить, что указано в его инструкции. " +
-                "По вопросам о симптомах и выборе лечения обратитесь к врачу или фармацевту."
-            )).takeLast(10))
+        clarification = ""
+        clarificationInput = ""
+        val answer = when {
+            hasUrgentSymptom(context) -> "Вызовите скорую сейчас. В Казахстане можно позвонить по номеру 103 или 112."
+            else -> {
+                clarification = if (followUp) "" else symptomClarification(question)
+                clarification.ifEmpty {
+                    val nextStep = if (inventory.isEmpty()) {
+                        "Если знаете название лекарства, могу помочь найти его инструкцию."
+                    } else {
+                        "Могу показать показания и противопоказания из инструкции к выбранному лекарству."
+                    }
+                    "$cabinetSummary\n\n$nextStep Подходит ли вам лекарство, уточните у врача или фармацевта."
+                }
+            }
+        }
+        generalAnswers = ArrayList((generalAnswers + answer).takeLast(10))
         generalQuestions = ArrayList((generalQuestions + question).takeLast(10))
         generalQuestion = ""
     }
@@ -277,15 +295,31 @@ private fun MedicineApp(model: MedicineViewModel) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Title("Чат", "")
                                     Text("Вопрос о лекарстве", style = MaterialTheme.typography.titleMedium)
-                                    PrimaryAction("Выбрать из аптечки", { pickSaved = true }, Icons.Outlined.Inventory2)
+                                    PrimaryAction("Выбрать из аптечки", {
+                                        pickFromAvailablePlaces = false
+                                        pickSaved = true
+                                    }, Icons.Outlined.Inventory2)
                                     SecondaryAction("Найти лекарство", model::startChatSearch, Icons.Outlined.Search)
                                 }
                             }
                             generalQuestions.forEachIndexed { index, question ->
                                 item {
-                                    Exchange(ChatEntry(question, MedicineAnswer("REFER_TO_PHARMACIST",
-                                        generalAnswers.getOrNull(index) ?: "По вопросам о симптомах обратитесь к врачу или фармацевту.",
-                                        emptyList())))
+                                    val answer = generalAnswers.getOrNull(index).orEmpty()
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Exchange(ChatEntry(question, MedicineAnswer("GENERAL",
+                                            answer, emptyList())))
+                                        if (index == generalQuestions.lastIndex && clarification.isNotEmpty()) {
+                                            Field("Ваше уточнение", clarificationInput) { clarificationInput = it.take(500) }
+                                            PrimaryAction("Ответить", { sendGeneral(clarificationInput, followUp = true) },
+                                                enabled = clarificationInput.isNotBlank())
+                                        } else if (index == generalQuestions.lastIndex &&
+                                            answer.startsWith("В доступных аптечках сохранены")) {
+                                            SecondaryAction("Выбрать лекарство из доступных аптечек", {
+                                                pickFromAvailablePlaces = true
+                                                pickSaved = true
+                                            })
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -429,7 +463,9 @@ private fun MedicineApp(model: MedicineViewModel) {
     }
     if (pickSaved) {
         SavedPackagePicker(
-            items = model.cabinetResults("", true),
+            items = model.cabinetResults("", true).filter {
+                !pickFromAvailablePlaces || it.place in availablePlaces && !it.demo && !it.product.sample
+            },
             onDismiss = { pickSaved = false },
             onSelect = { item ->
                 pickSaved = false
@@ -465,6 +501,45 @@ private fun MedicineApp(model: MedicineViewModel) {
     deleteItem?.let { item -> AlertDialog(onDismissRequest = { deleteItem = null }, title = { Text("Удалить упаковку?") },
         text = { Text(item.product.label) }, confirmButton = { TextButton(onClick = { model.removeSaved(item); deleteItem = null }) { Text("Удалить") } },
         dismissButton = { TextButton(onClick = { deleteItem = null }) { Text("Отмена") } }) }
+}
+
+private fun symptomClarification(question: String): String {
+    val text = question.lowercase()
+    return when {
+        Regex("головн.{0,8} бол|болит голов|голов[ауе] болит|мигрен").containsMatchIn(text) ->
+            "Подскажите, боль началась внезапно и сразу стала сильной или нарастала постепенно? Она похожа на ту, что у вас уже бывала?"
+        Regex("груд[ьиуе]|за грудин").containsMatchIn(text) ->
+            "Есть ли вместе с болью одышка или холодный пот? Отдаёт ли боль в руку, шею или челюсть?"
+        Regex("живот").containsMatchIn(text) ->
+            "Где именно болит живот? Боль началась резко или постепенно?"
+        Regex("поясниц|болит спин|боль в спин").containsMatchIn(text) ->
+            "Есть ли слабость в ногах, онемение в области промежности или новые проблемы с мочеиспусканием?"
+        Regex("зуб").containsMatchIn(text) ->
+            "Есть ли отёк лица или челюсти? Трудно ли глотать?"
+        Regex("тошн|рвот|вырвало|диаре|понос").containsMatchIn(text) ->
+            "Как давно это началось? Получается ли пить и удерживать жидкость?"
+        Regex("сыпь|сыпало|зуд|от[её]к").containsMatchIn(text) ->
+            "Есть ли отёк губ, языка или горла? Трудно ли дышать?"
+        Regex("кашел|кашля|кашл|горло|температур|лихорад").containsMatchIn(text) ->
+            "Какая температура и как давно появились симптомы? Трудно ли дышать в покое?"
+        else -> ""
+    }
+}
+
+private fun hasUrgentSymptom(question: String): Boolean {
+    val text = question.lowercase().replace('ё', 'е')
+    return Regex(
+        "внезапно (возникла |началась )?(очень |резко )?сильная (головная боль|боль в животе)" +
+            "|рвота с кровью|рвет кровью|отек(ли)? (губ|язык|горл)" +
+            "|не могу дышать|задыхаюсь|боль в груди.{0,30}(и одышка|с одышкой|и холодный пот)" +
+            "|болит грудь.{0,30}(и трудно дышать|и одышка)" +
+            "|голов[ауы].{0,30}(резко|внезапно).{0,20}(сильн|очень болит)" +
+            "|внезапно.{0,16}(сильно заболела голова|сильно заболел живот)" +
+            "|(опухли|распухли) губы|(опух|распух) язык"
+    ).findAll(text).any { match ->
+        val preceding = text.substring((match.range.first - 24).coerceAtLeast(0), match.range.first)
+        !Regex("(нет|без|не было|если)\\s*$").containsMatchIn(preceding)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -855,7 +930,9 @@ private fun formLabel(value: String): String = when (value) {
             "REFER_TO_PHARMACIST" -> "Нужна консультация специалиста"
             else -> "Недостаточно сведений в инструкции"
         }
-        Text(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+        if (entry.response.status != "GENERAL") {
+            Text(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+        }
         Text(entry.response.answer, fontSize = 18.sp, lineHeight = 27.sp)
         entry.response.quotes.distinctBy { it.passageId to it.section }.forEach { evidence ->
             if (evidence.passageId.isNotEmpty() && onPassage != null) {

@@ -89,7 +89,8 @@ private fun MedicineApp(model: MedicineViewModel) {
         }
     }
     var pickPhotoSource by rememberSaveable { mutableStateOf(false) }
-    var packageDetails by remember { mutableStateOf<SavedMedicine?>(null) }
+    var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
+    val packageDetails = model.saved.firstOrNull { it.entryId == detailsId }.takeIf { model.page == Page.CABINET }
     var pickSaved by rememberSaveable { mutableStateOf(false) }
     var showPackage by remember { mutableStateOf(false) }
     var editingPackage by remember { mutableStateOf<SavedMedicine?>(null) }
@@ -121,7 +122,9 @@ private fun MedicineApp(model: MedicineViewModel) {
     LaunchedEffect(model.page, model.server, model.demo, permissionRevision) {
         if (model.page == Page.MANUAL) model.loadProductForms()
     }
-    BackHandler(model.page != Page.HOME || model.busy) { model.back() }
+    BackHandler(model.page != Page.HOME || model.busy) {
+        if (packageDetails != null) detailsId = null else model.back()
+    }
     Scaffold(
         topBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
@@ -154,10 +157,16 @@ private fun MedicineApp(model: MedicineViewModel) {
                         busy = model.busy,
                     )
                 }
-                AppNavigation(model)
+                if (packageDetails == null) AppNavigation(model)
             }
         }
     ) { padding ->
+        if (packageDetails != null) {
+            CabinetDetailsScreen(packageDetails, Modifier.padding(padding),
+                onBack = { detailsId = null },
+                onEdit = { editingPackage = packageDetails; showPackage = true },
+                onDelete = { deleteItem = packageDetails })
+        } else {
         val listState = rememberLazyListState()
         LaunchedEffect(model.page) { listState.scrollToItem(0) }
         LaunchedEffect(model.entries.size) { if (model.entries.isNotEmpty()) listState.animateScrollToItem(0) }
@@ -309,7 +318,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                                             "Учебная запись".takeIf { item.demo || item.product.sample }
                                         ).joinToString(", "))
                                     }
-                                    TextButton(onClick = { packageDetails = item },
+                                    TextButton(onClick = { detailsId = item.entryId },
                                         modifier = Modifier.heightIn(min = 48.dp)) { Text("Подробнее") }
                                 }
                             }
@@ -337,31 +346,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                 if (model.page != Page.CHAT) item { Disclaimer() }
             }
         }
-    }
-    packageDetails?.let { item ->
-        AlertDialog(
-            onDismissRequest = { packageDetails = null },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(item.product.name) },
-            text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "Дозировка: ${item.product.strength}",
-                        "Форма: ${item.product.form}",
-                        "Производитель: ${item.product.manufacturer}",
-                        "Место: ${item.place}",
-                        item.expiry?.let { "Годен до: ${formatExpiry(it)}" } ?: "Срок годности не указан",
-                    ).forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                    HorizontalDivider()
-                    TextButton(onClick = { packageDetails = null; editingPackage = item; showPackage = true }) {
-                        Text("Редактировать срок годности", style = MaterialTheme.typography.bodyLarge)
-                    }
-                    TextButton(onClick = { packageDetails = null; deleteItem = item }) { Text("Удалить из аптечки") }
-                }
-            },
-            confirmButton = { TextButton(onClick = { packageDetails = null }) { Text("Закрыть") } },
-        )
+        }
     }
     if (pickPhotoSource) {
         AlertDialog(
@@ -459,6 +444,58 @@ private fun MedicineApp(model: MedicineViewModel) {
                 DropdownMenuItem(text = { Text("Добавить место") }, onClick = { expanded = false; onAddPlace() })
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun CabinetDetailsScreen(
+    item: SavedMedicine,
+    modifier: Modifier,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .navigationBarsPadding().padding(horizontal = 22.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.ArrowBack, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("К аптечке", fontSize = 16.sp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(item.product.name, style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            Text(listOf(item.product.strength, formLabel(item.product.form)).filter { it.isNotBlank() }.joinToString(", "),
+                fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.primaryContainer) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text("Срок годности", fontSize = 16.sp)
+                Text(item.expiry?.let(::formatExpiry) ?: "Не указан", fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+                TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text("Изменить срок", fontSize = 16.sp)
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for ((label, value) in listOf("Место хранения" to item.place, "Производитель" to item.product.manufacturer.ifBlank { "Не указан" })) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(label, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(value, fontSize = 16.sp)
+                }
+                HorizontalDivider()
+            }
+        }
+        TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            Text("Удалить из аптечки", fontSize = 16.sp)
         }
     }
 }

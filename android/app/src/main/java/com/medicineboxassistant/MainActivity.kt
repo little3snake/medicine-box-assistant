@@ -287,11 +287,10 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item { ProductDetails(product) }
                             if (product.sample) item { Label("Учебный образец. Медицинские ответы по нему недоступны.") }
                             item { ActionGroup {
-                                if (model.addingToCabinet) {
-                                    PrimaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
-                                } else {
+                                if (model.manualFromChat) {
                                     PrimaryAction("Всё совпадает, продолжить", model::confirm, Icons.Outlined.Check)
-                                    if (!model.manualFromChat) SecondaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
+                                } else {
+                                    PrimaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
                                 }
                                 SecondaryAction("Исправить данные", { model.navigate(Page.MANUAL) })
                                 TextButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать другое фото") }

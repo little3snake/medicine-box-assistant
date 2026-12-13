@@ -18,8 +18,7 @@ class MedicineFlowTest {
     }
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun findDemo(confirmationAction: String = "Всё совпадает, продолжить") {
-        compose.onNodeWithText("Найти по названию").performScrollTo().performClick()
+    private fun findDemo(confirmationAction: String) {
         compose.onNodeWithContentDescription("Название лекарства").performTextInput("Учебная упаковка")
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Найти лекарство", substring = false))
         compose.onNodeWithText("Найти лекарство").performSemanticsAction(SemanticsActions.OnClick)
@@ -28,7 +27,9 @@ class MedicineFlowTest {
     }
 
     @Test fun confirmationGatesChatAndDemoNeverPretendsToBeMedicalAnswer() {
-        findDemo()
+        compose.onNodeWithText("Чат").performClick()
+        compose.onNodeWithText("Найти лекарство", substring = false).performClick()
+        findDemo(confirmationAction = "Всё совпадает, продолжить")
         compose.onNodeWithText("Всё совпадает, продолжить").performScrollTo().performClick()
         compose.onNodeWithText("Для чего применяется?").performClick()
         compose.waitUntil(5000) { compose.onAllNodesWithText("Недостаточно сведений в инструкции").fetchSemanticsNodes().isNotEmpty() }
@@ -38,6 +39,7 @@ class MedicineFlowTest {
     @Test fun cabinetSurvivesActivityRecreationAndOpensDetails() {
         compose.onNodeWithText("Аптечка").performClick()
         compose.onNodeWithText("Добавить лекарство").performClick()
+        compose.onNodeWithText("Найти по названию").performScrollTo().performClick()
         findDemo(confirmationAction = "Сохранить в аптечку")
         compose.onNodeWithText("Всё совпадает, продолжить").assertDoesNotExist()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Сохранить в аптечку"))
@@ -49,6 +51,13 @@ class MedicineFlowTest {
         compose.onNodeWithText("Срок не указан", substring = true).assertExists()
         compose.onNodeWithText("Подробнее").performClick()
         compose.onNodeWithText("Изменить срок").assertExists()
+        compose.onNodeWithText("Отправить вопрос").assertDoesNotExist()
+    }
+
+    @Test fun searchConfirmationDoesNotOpenChat() {
+        compose.onNodeWithText("Найти по названию").performScrollTo().performClick()
+        findDemo(confirmationAction = "Сохранить в аптечку")
+        compose.onNodeWithText("Всё совпадает, продолжить").assertDoesNotExist()
         compose.onNodeWithText("Отправить вопрос").assertDoesNotExist()
     }
 }

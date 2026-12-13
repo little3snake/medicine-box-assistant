@@ -202,7 +202,7 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
         product = if (demo) demoProduct else MedboxApi(server).product(candidate.variantId)
         page = Page.CONFIRM
     }
-    fun confirm() { if (!busy && product != null && !addingToCabinet) { confirmed = true; page = Page.CHAT } }
+    fun confirm() { if (!busy && product != null && manualFromChat) { confirmed = true; page = Page.CHAT } }
     fun ask(text: String = question) {
         val current = product ?: return
         val trimmed = text.trim()
@@ -285,6 +285,7 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     fun removeSaved(item: SavedMedicine) { saved = saved.filterNot { it.entryId == item.entryId }; persistSaved() }
     fun openSaved(item: SavedMedicine) {
         if (busy) return
+        manualReturnPage = Page.CABINET
         // Never silently switch servers or promote demo records to real data.
         if (item.server != server || item.demo != demo) {
             retry = null; canRetry = false

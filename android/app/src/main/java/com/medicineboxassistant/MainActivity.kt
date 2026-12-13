@@ -103,9 +103,24 @@ private fun MedicineApp(model: MedicineViewModel) {
     var allPlaces by rememberSaveable { mutableStateOf(false) }
     var generalQuestion by rememberSaveable { mutableStateOf("") }
     var generalQuestions by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var generalAnswers by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     fun sendGeneral(text: String) {
         val question = text.trim()
         if (question.isEmpty()) return
+        val inventory = model.cabinetResults("", true)
+            .filter { it.place in availablePlaces && !it.demo && !it.product.sample }
+            .groupBy { it.place }
+        val cabinetSummary = when {
+            availablePlaces.isEmpty() -> "Аптечки для этого вопроса не выбраны."
+            inventory.isEmpty() -> "В выбранных аптечках нет сохранённых лекарств с официальной инструкцией."
+            else -> inventory.entries.joinToString("\n", prefix = "В доступных аптечках сохранены:\n") { (place, items) ->
+                "$place: " + items.map { "${it.product.name} ${it.product.strength}" }.distinct().joinToString(", ")
+            }
+        }
+        generalAnswers = ArrayList((generalAnswers + (
+            "$cabinetSummary\n\nВы можете выбрать лекарство и спросить, что указано в его инструкции. " +
+                "По вопросам о симптомах и выборе лечения обратитесь к врачу или фармацевту."
+            )).takeLast(10))
         generalQuestions = ArrayList((generalQuestions + question).takeLast(10))
         generalQuestion = ""
     }
@@ -160,6 +175,12 @@ private fun MedicineApp(model: MedicineViewModel) {
                         onSend = { if (model.confirmed) model.ask() else sendGeneral(generalQuestion) },
                         onSuggestion = if (model.confirmed) { text -> model.ask(text) } else null,
                         busy = model.busy,
+                        cabinetContext = if (model.confirmed) null else when (availablePlaces.size) {
+                            0 -> "Выбрать доступные аптечки"
+                            1 -> "Аптечка: ${availablePlaces.single()}"
+                            else -> "Аптечки: выбрано ${availablePlaces.size}"
+                        },
+                        onSelectCabinets = { pickReachablePlaces = true },
                     )
                 }
                 if (packageDetails == null) AppNavigation(model)
@@ -254,17 +275,16 @@ private fun MedicineApp(model: MedicineViewModel) {
                         if (!model.confirmed) {
                             item {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Title("Чат", "Выберите лекарство для вопроса по инструкции или напишите свой вопрос ниже.")
-                                    SecondaryAction("Доступные аптечки", { pickReachablePlaces = true })
-                                    Label(availablePlaces.joinToString(", ").ifEmpty { "Аптечки не выбраны" })
+                                    Title("Чат", "")
+                                    Text("Вопрос о лекарстве", style = MaterialTheme.typography.titleMedium)
                                     PrimaryAction("Выбрать из аптечки", { pickSaved = true }, Icons.Outlined.Inventory2)
                                     SecondaryAction("Найти лекарство", model::startChatSearch, Icons.Outlined.Search)
                                 }
                             }
-                            generalQuestions.forEach { question ->
+                            generalQuestions.forEachIndexed { index, question ->
                                 item {
                                     Exchange(ChatEntry(question, MedicineAnswer("REFER_TO_PHARMACIST",
-                                        "Общий чат пока даёт только справочную подсказку. Если вопрос о симптомах или выборе лекарства, обсудите его с врачом или фармацевтом. Чтобы прочитать инструкцию к конкретному препарату, прикрепите упаковку.",
+                                        generalAnswers.getOrNull(index) ?: "По вопросам о симптомах обратитесь к врачу или фармацевту.",
                                         emptyList())))
                                 }
                             }
@@ -409,7 +429,7 @@ private fun MedicineApp(model: MedicineViewModel) {
     }
     if (pickSaved) {
         SavedPackagePicker(
-            items = model.cabinetResults("", true).filter { it.place in availablePlaces },
+            items = model.cabinetResults("", true),
             onDismiss = { pickSaved = false },
             onSelect = { item ->
                 pickSaved = false
@@ -639,7 +659,7 @@ private val expiryMask = androidx.compose.ui.text.input.VisualTransformation { i
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 16.dp)) {
             Text("Выбрать лекарство", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
-            if (items.isEmpty()) Text("В выбранных аптечках нет лекарств.")
+            if (items.isEmpty()) Text("В аптечках пока нет лекарств.")
             Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                 items.forEach { item ->
                     TextButton(onClick = { onSelect(item) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
@@ -777,6 +797,8 @@ private fun formLabel(value: String): String = when (value) {
     onSend: () -> Unit,
     onSuggestion: ((String) -> Unit)?,
     busy: Boolean,
+    cabinetContext: String?,
+    onSelectCabinets: () -> Unit,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(
@@ -798,10 +820,18 @@ private fun formLabel(value: String): String = when (value) {
                     }
                 }
             }
+            if (cabinetContext != null) {
+                TextButton(onClick = onSelectCabinets, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Inventory2, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(cabinetContext, fontSize = 16.sp)
+                    Icon(Icons.Outlined.ExpandMore, null)
+                }
+            }
             OutlinedTextField(
                 value = question,
                 onValueChange = onChange,
-                label = { Text("Ваш вопрос", fontSize = 16.sp) },
+                label = { Text(if (cabinetContext == null) "Вопрос по инструкции" else "Общий вопрос о симптомах", fontSize = 16.sp) },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
                 modifier = Modifier.fillMaxWidth(),
                 colors = inputColors(),

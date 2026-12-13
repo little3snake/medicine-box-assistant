@@ -341,16 +341,21 @@ private fun MedicineApp(model: MedicineViewModel) {
     packageDetails?.let { item ->
         AlertDialog(
             onDismissRequest = { packageDetails = null },
+            containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(item.product.name) },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ProductDetails(item.product)
-                    Label("Место: ${item.place}")
-                    Label(item.expiry?.let { "Годен до: ${formatExpiry(it)}" } ?: "Срок не указан")
-                    SecondaryAction("Открыть упаковку", { packageDetails = null; model.openSaved(item) })
+                    listOf(
+                        "Дозировка: ${item.product.strength}",
+                        "Форма: ${item.product.form}",
+                        "Производитель: ${item.product.manufacturer}",
+                        "Место: ${item.place}",
+                        item.expiry?.let { "Годен до: ${formatExpiry(it)}" } ?: "Срок годности не указан",
+                    ).forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                    HorizontalDivider()
                     TextButton(onClick = { packageDetails = null; editingPackage = item; showPackage = true }) {
-                        Text("Изменить место или срок")
+                        Text("Редактировать срок годности", style = MaterialTheme.typography.bodyLarge)
                     }
                     TextButton(onClick = { packageDetails = null; deleteItem = item }) { Text("Удалить из аптечки") }
                 }
@@ -383,6 +388,7 @@ private fun MedicineApp(model: MedicineViewModel) {
     }
     if (showPackage) {
         PackageDialog(model.places, editingPackage?.place ?: model.selectedPlace, editingPackage?.expiry,
+            editExpiryOnly = editingPackage != null,
             onDismiss = { showPackage = false; editingPackage = null },
             onSave = { place, expiry ->
                 model.savePackage(place, expiry, editingPackage)
@@ -477,16 +483,17 @@ private val expiryMask = androidx.compose.ui.text.input.VisualTransformation { i
 }
 
 @Composable private fun PackageDialog(
-    places: List<String>, defaultPlace: String, defaultExpiry: String?, onDismiss: () -> Unit,
+    places: List<String>, defaultPlace: String, defaultExpiry: String?, editExpiryOnly: Boolean, onDismiss: () -> Unit,
     onSave: (String, java.time.LocalDate?) -> Unit,
 ) {
     var place by rememberSaveable { mutableStateOf(defaultPlace) }
     var expiry by rememberSaveable { mutableStateOf(defaultExpiry?.let(::formatExpiry).orEmpty().filter { it in '0'..'9' }) }
     var invalid by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Данные упаковки") },
+    AlertDialog(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(if (editExpiryOnly) "Срок годности" else "Данные упаковки") },
         text = {
             Column {
-                PlacePicker(places, place, onSelect = { place = it })
+                if (!editExpiryOnly) PlacePicker(places, place, onSelect = { place = it })
                 OutlinedTextField(expiry, { expiry = it.filter { digit -> digit in '0'..'9' }.take(8); invalid = false },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     label = { Text("Годен до") }, placeholder = { Text("ДД-ММ-ГГГГ") },

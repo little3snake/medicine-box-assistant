@@ -244,7 +244,7 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
                     it.server == server && it.demo == demo }) return
             saved = listOf(SavedMedicine(current, server, demo, UUID.randomUUID().toString(), place, expiry?.toString())) + saved
         } else {
-            saved = saved.map { if (it.entryId == existing.entryId) it.copy(place = place, expiry = expiry?.toString()) else it }
+            saved = saved.map { if (it.entryId == existing.entryId) it.copy(expiry = expiry?.toString()) else it }
         }
         persistSaved()
     }

@@ -89,6 +89,7 @@ private fun MedicineApp(model: MedicineViewModel) {
         }
     }
     var pickPhotoSource by rememberSaveable { mutableStateOf(false) }
+    var packageDetails by remember { mutableStateOf<SavedMedicine?>(null) }
     var pickSaved by rememberSaveable { mutableStateOf(false) }
     var showPackage by remember { mutableStateOf(false) }
     var editingPackage by remember { mutableStateOf<SavedMedicine?>(null) }
@@ -298,14 +299,18 @@ private fun MedicineApp(model: MedicineViewModel) {
                         item { PrimaryAction("Добавить лекарство", model::beginNew) }
                         results.forEach { item -> item(key = item.entryId) {
                             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
-                                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text(item.product.label, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                                    if (item.demo || item.product.sample) Label("Учебная упаковка")
-                                    SecondaryAction("Открыть упаковку", { model.openSaved(item) })
-                                    if (allPlaces) Label(item.place)
-                                    Label(item.expiry?.let { "Годен до: ${formatExpiry(it)}" } ?: "Срок годности не указан")
-                                    TextButton(onClick = { editingPackage = item; showPackage = true }) { Text("Изменить место или срок") }
-                                    TextButton(onClick = { deleteItem = item }) { Text("Удалить из аптечки") }
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("${item.product.name} ${item.product.strength}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                        Label(listOfNotNull(
+                                            item.place.takeIf { allPlaces },
+                                            item.expiry?.let { "До ${formatExpiry(it)}" } ?: "Срок не указан",
+                                            "Учебная запись".takeIf { item.demo || item.product.sample }
+                                        ).joinToString(", "))
+                                    }
+                                    TextButton(onClick = { packageDetails = item },
+                                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Подробнее") }
                                 }
                             }
                         } }
@@ -332,6 +337,26 @@ private fun MedicineApp(model: MedicineViewModel) {
                 if (model.page != Page.CHAT) item { Disclaimer() }
             }
         }
+    }
+    packageDetails?.let { item ->
+        AlertDialog(
+            onDismissRequest = { packageDetails = null },
+            title = { Text(item.product.name) },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProductDetails(item.product)
+                    Label("Место: ${item.place}")
+                    Label(item.expiry?.let { "Годен до: ${formatExpiry(it)}" } ?: "Срок не указан")
+                    SecondaryAction("Открыть упаковку", { packageDetails = null; model.openSaved(item) })
+                    TextButton(onClick = { packageDetails = null; editingPackage = item; showPackage = true }) {
+                        Text("Изменить место или срок")
+                    }
+                    TextButton(onClick = { packageDetails = null; deleteItem = item }) { Text("Удалить из аптечки") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { packageDetails = null }) { Text("Закрыть") } },
+        )
     }
     if (pickPhotoSource) {
         AlertDialog(

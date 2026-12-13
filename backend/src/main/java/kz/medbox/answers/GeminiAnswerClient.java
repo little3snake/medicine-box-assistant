@@ -56,14 +56,28 @@ public final class GeminiAnswerClient implements AnswerGateway {
                    "passageId":{"type":"STRING"},"text":{"type":"STRING"}},"required":["passageId","text"]}}},
                  "required":["status","quotes"]}}
                 """));
-        HttpRequest request = HttpRequest.newBuilder(URI.create(
-                        "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))
-                .timeout(timeout)
-                .header("x-goog-api-key", apiKey)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build();
+        String payload = mapper.writeValueAsString(body);
         long started = System.nanoTime();
-        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        long deadline = started + timeout.toNanos();
+        HttpResponse<String> response = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) break;
+            HttpRequest request = HttpRequest.newBuilder(URI.create(
+                            "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))
+                    .timeout(Duration.ofNanos(remaining))
+                    .header("x-goog-api-key", apiKey)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload)).build();
+            long attemptStarted = System.nanoTime();
+            response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 503 || attempt == 2) break;
+            long delay = attempt == 0 ? 1000 : 2500;
+            if (deadline - System.nanoTime() <= Duration.ofMillis(delay).toNanos()) break;
+            recordCall(attemptStarted, 503, null, null);
+            Thread.sleep(delay);
+        }
+        if (response == null) throw new IllegalStateException("Истекло время ожидания модели.");
         if (response.statusCode() != 200) {
             recordCall(started, response.statusCode(), null, null);
             throw new IllegalStateException("Модель временно недоступна (HTTP " + response.statusCode() + ").");

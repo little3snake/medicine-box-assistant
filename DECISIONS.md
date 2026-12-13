@@ -152,6 +152,91 @@ Codex: _(add if used)_.
   was in English ("Tablets"). Our production prompt asks to copy text as printed; field-level accuracy on the
   photo set will show whether it does.
 
+
+# Decisions and outstanding choices
+
+## 9 December 2026 — language scope revised by the user
+
+Tatiana explicitly removed Kazakh localization from scope: current release, source corpus and evaluation
+are Russian-only; English is the next stage and is not required yet. Updated the proposal, plan, agent
+instructions, roles, setup and market recommendations. Earlier dated notes about Kazakh/native-speaker
+review are historical and superseded, not outstanding tasks. Competitor facts and the ability to read
+printed packaging text do not imply support for that UI language. Quotes stay in the source language.
+Current answer/import endpoints must not advertise unimplemented languages; Russian-only validation
+is tested. No English translation or new medical document was added.
+
+## 9 December 2026 — market research corrections
+
+User requested a full local/global market report and executive summary. Primary-source desk research
+identified close comparators, including DariKZ, MedElement, mojApteczka, Home Med Cabinet and UDIT's
+Medscan/CIMA workflow. Replaced unsupported exclusivity claims in PLAN.md; marked old RESEARCH.md
+historical. Did not alter the accepted proposal, claim installed-app testing or treat product marketing
+as independent accuracy evidence. The new report separates business hypotheses from measured results,
+identifies source conflicts and hands off corpus/evaluation follow-up to Angelina under TEAM_ROLES.md.
+Final verification against the user's pasted full course requirements found an explicit section 6 ban
+on payment processing and collecting others' personal data. Corrected the report and teacher-discussion
+notes: tariff research does not authorize real payments; demonstrate model modes without transactions
+and use de-identified packaging/tasks. The earlier notes' payment question was too open-ended.
+
+### Blue UI integration update
+
+- Real device manual search revealed a missed Android 17 requirement: target SDK 37
+  needs ACCESS_LOCAL_NETWORK for the emulator host/LAN backend. Shell TCP probes and
+  host HTTP tests succeeded while application requests timed out; those checks were
+  insufficient to prove Android transport. Added manifest permission, runtime request
+  for local server addresses, a settings retry control and explicit permission-denied
+  preflight. Added an opt-in real-device HTTP test, which passed with permission in 965 ms.
+  Reference: https://developer.android.com/privacy-and-security/local-network-permission
+
+- User's screenshot review identified that default Material components did not match
+  the approved preview: tinted narrow product summary, outlined composer label and
+  differing control styling. Corrected with explicit white surfaces, neutral borders,
+  full-width product summary, external input labels and custom blue navigation tiles.
+  Keep API/demo selection unchanged during this visual correction.
+
+- User approved the preview and authorized real screen/API implementation. Preserve
+  the teammate's Java core and merge her backend instead of duplicating endpoints.
+- Use one blue palette, labelled actions, 56 dp main touch targets and system font
+  scaling plus an optional enlargement control. No new medical capabilities implied.
+- Save product metadata locally, never generated medical answers. Re-fetch and
+  reconfirm saved variants; isolate demo/API records and server environments.
+- Real API health/manual match work, but the local key is empty. Live model success
+  remains unverified. The catalogue contains only one real sourced variant.
+- Updated Espresso to 3.7.0 after its old InputManager reflection failed on API 37.
+- Align answer/provider timeouts with vision and return a retryable 503 on transport
+  failure. Exact quotations remain the server's independent validation boundary.
+
+## 16 November 2026 — implementation update
+
+- Android Studio and SDK are now installed; the Android debug build passes.
+- Work is isolated on `feature/android`. Existing main backend core is preserved.
+- Local `.env` loading is supported because the user explicitly requested file-based
+  key storage. The file remains ignored and Android never receives its contents.
+- Answer prose is assembled from exact validated quotations for this checkpoint;
+  model-selected evidence must belong to the requested product and retrieved passages.
+- The first Cyrillic personal-question test exposed incorrect regex word boundaries.
+  Unicode character classes fixed the observed failure; this heuristic is not a
+  validated medical classifier.
+- Current sample records cannot support genuine medicine answers. Integration needs
+  real sourced leaflets, passage identifiers and Catalogue/Retriever Spring beans.
+- Confirmation currently lives in the Android flow; server-side confirmed-session
+  enforcement remains an integration/design consideration.
+
+## 16 November 2026 — checkpoint planning
+
+Historical note: the language commitments and reviewer question in this section were superseded by
+Tatiana's explicit Russian-now / English-later decision on 9 December 2026.
+
+- **Observed baseline:** GitHub commit `4f6e42b` contains `Proposal.md` only. Application code, a corpus and API access have not yet been verified.
+- **Scope authority:** use the current GitHub proposal and teacher discussion as inputs. The latest proposal promises native Android, hybrid retrieval, Kazakh and a larger final evaluation; these differ from the earlier local draft. Do not silently replace these commitments.
+- **Roles confirmed:** Tatiana confirmed that the GitHub roles stand: Java backend belongs to Angelina; Android and answer generation belong to Tatiana. Angelina starts later. Begin Tatiana's work against agreed example responses and fixed passages, then integrate the real backend before calling the checkpoint flow complete.
+- **Model candidate:** Gemini 3.6 Flash is documented as a stable image/text model with structured output and a free API tier. Recommend it for the first prototype, subject to account quota and an actual test request. No API key or paid upgrade has been verified or authorized. Keep the provider/model configurable.
+- **Language pending confirmation:** both members previously said they do not know Kazakh. The proposal promises native-speaker review. Confirm access to a reviewer or discuss changing the milestone with the instructor.
+- **Platform dependency:** Android SDK, adb and Android Studio were not found at standard local locations. Check the teammate's environment or install the required tools. A browser fallback would deviate from the proposal and needs explicit agreement.
+- **Model correction:** an earlier agent recommendation treated a specific Gemini version as selected before a working account/model call had been tested. Treat model names, eligibility, quotas and costs as unverified until a successful request. Record the exact provider/model used in the demo.
+- **Clinical scope:** answer general leaflet questions with evidence and qualifications. A question about headache or a child does not by itself establish individual suitability. Preserve confirmation, evidence and uncertainty requirements across model tiers.
+- **Checkpoint evidence:** mock responses may support parallel development but must be labelled. The assessed end-to-end flow should use a real API and real official leaflet passages.
+
 ## Claude Code session 01 (16 Nov, ~22:25): Gemini client reliability
 - The agent found the real cause of HTTP 500 on slow photos: HttpTimeoutException/IOException bypassed
   ErrorHandler. Now they are logged (errorKind timeout/network) and returned as 503.
@@ -164,3 +249,97 @@ Codex: _(add if used)_.
 - Our correction: its plan redacted only AIza… keys; our key format is AQ. — added, with tests.
 - Agent mistake, self-corrected: it ran the secret check with `python` (Python 2 here), saw the failure and
   reran it with `python3`.
+
+## 13 December 2026 — code-freeze session (Antigravity, backend; author: Angelina Ivleva's session)
+
+**Tool switch.** This session used Antigravity (Google's agentic IDE) for the backend. Earlier backend sessions used
+Claude Code (from the 16 Nov checkpoint) and, before that, claude.ai with an agentic workspace. A web chat is not an
+accepted main tool for the course, so the pre-checkpoint work should be judged on its Claude Code part only.
+
+**Branch integration.** `feature/android` (Android app + answer module) and `main` (backend at the checkpoint, plus
+Claude Code session 01) had diverged. They were merged on a local branch `integration/v1.0`. The only conflict was in
+this file (both sides kept). Nothing was pushed or tagged without the team agreeing.
+
+**Mistake found: documentation said a fix existed, the code did not.** The 16 Nov entry "Mistakes found" says the
+`MANUFACTURER_MISMATCH` rule and its tests were added. `ProductMatcher` had no such rule and no test. Found while
+reading `ProductMatcher` against this file. Implemented now: a manufacturer that was read from the package
+but agrees with the top candidate below 0.6 (legal forms, countries and generic words like «завод», «фарм» are
+ignored) forces `needsClarification`. An unread manufacturer never blocks. The real Analgin entry got
+`manufacturerAliases: ["Borimed"]`, because the packaging prints the Latin brand. 5 new `ProductMatcherTest` cases.
+
+**Hybrid retrieval (BM25 + dense), additive.** `Retriever` fuses BM25 and cosine similarity of Gemini embeddings
+(`gemini-embedding-001`, 768 dims, task types RETRIEVAL_DOCUMENT / RETRIEVAL_QUERY) by Reciprocal Rank Fusion
+(K = 60), so no score scale has to be tuned. A section is returned only if BM25 > 0 or cosine >= `medbox.dense-floor`
+(0.5, an UNTUNED starting value), so abstention stays possible. On any embedding error the retriever falls back to BM25
+for 60 s; the response says which method was used (`method`: `hybrid` | `bm25`) and the eval runner can fail on a
+silent fallback (`--expect-method`). Document vectors are cached on disk keyed by SHA-256(embedder id + text); queries
+are never cached or logged. `gemini-embedding-2` is rejected at startup: it needs text prefixes instead of task types
+and we have not implemented them. NOT YET MEASURED against the live API (no key on the machine that ran this session);
+only BM25 numbers exist (see `eval/RESULTS.md`).
+
+**API contract (PLAN.md §5): additive changes only.** `/retrieve` results gained `method`; `/api/health` gained `mode`,
+`model`, `retrieval`. No field was removed or renamed.
+
+**Free/paid model switch is server-side only.** `MEDBOX_MODE=free|paid`, model ids `GEMINI_MODEL_FREE` (default
+`gemini-3.6-flash`) and `GEMINI_MODEL_PAID` (no default; paid mode refuses to start without it). There is
+deliberately no per-request override, so a client cannot spend the paid budget. A one-line change in Tatiana's
+`GeminiAnswerClient` (it now reads `${gemini.model}`) was needed; Tatiana still has to be told and approve it.
+
+**Data and licensing finding.** The only real leaflet (Анальгин 500 мг, Борисовский ЗМП) was taken from MedElement.
+Its terms allow reading and citing parts of the text with an active link to the source page for personal,
+non-commercial use, and forbid other copying or distribution without the rights holders' consent. Storing the whole
+leaflet in a public repository is therefore questionable. Not resolved: prefer register.ndda.kz as the source, do not
+bulk-scrape, and review before making the repo public. (I did not verify the register's terms against a primary source.)
+
+**Honest state of the data.** The catalogue has 6 variants: 1 real, 5 fictional (`"sample": true`). The proposal
+promised 40+ products and 40 photos; that was not reached. There is 1 real photo. The old 10 + 10 eval cases run
+on SAMPLE placeholder text and prove only that the pipeline runs. The meaningful retrieval cases are in
+`eval/cases_retrieval_real.json` (28 cases, one real leaflet). The ground truth there was drafted by the agent from
+the leaflet text and is marked `"reviewed": false`; a human must review it.
+
+**Language scope vs. the proposal.** The proposal approved by the instructors promised Russian and Kazakh. The
+9 Dec decision narrowed the release to Russian. We have no recorded instructor approval of this change; it is stated
+openly in README and REFLECTION.
+
+**Mistakes made by the agent in this session** (caught by the compiler or tests, not by luck):
+- Assumed the installed Java 21 could compile; it was a JRE ("No compiler is provided"). Used a JDK from an IDE extension.
+- Declared a test fake `final` and then subclassed it.
+- Reused `GeminiVisionClient.redact` from another package while it was package-private.
+
+## 13 December 2026, evening: web photos as test inputs
+
+No team member had own package photos beyond one (`eval/photos/analgin.jpg`) and time was short, so we added photos
+from **Wikimedia Commons**. Why Commons: its files carry explicit open licences (CC BY, CC BY-SA, CC0), which allows
+keeping them in a public repo with attribution. Pharmacy-site images and MedElement text were not used (rights unclear).
+Method: public API, identifying User-Agent, one request per 1-2 s; 25 candidates fetched in two passes, 21 viewed, 12 kept.
+Sources, authors and licences: `eval/photos_web/ATTRIBUTION.md`.
+
+What these photos can and cannot show (also stated in ATTRIBUTION.md):
+- They are Russian-registered products (Цитрамон П, Мукалтин, Валидол, Корвалол, Парацетамол, Уголь активированный, Долгит); none is in our catalogue and none is
+  a Kazakhstan-market product. Every case therefore has `expected: null`: a confident match would be a confident wrong match.
+- They are clean studio-style shots, much easier than hand-held phone photos. Results on them are an optimistic bound.
+- The cases (`eval/cases_identify_web.json`, 12 cases, 7 product names) were written by the coding agent from the images
+  (`reviewed: false`). Same product, same split: tune (4 cases) = Цитрамон П, Мукалтин, Парацетамол x2; heldout (8 cases) = Валидол x2, Корвалол x2, Уголь активированный x3, Долгит. Парацетамол x2 deliberately differ: one pack prints no strength (expected null), the other prints 500 мг.
+- Later the same day the cases were run with a key: see `eval/RESULTS.md` (13 cases incl. `own-analgin-01`, model `gemini-3.1-flash-lite`).
+
+Rejected on purpose: a model-written "paracetamol leaflet" returned by a web search (not an official text; using it would
+break AGENTS.md rule 7), and bulk-fetching leaflets from MedElement or the register's internal API (terms unclear).
+data.egov.kz publishes the register as open data but needs a personal API key; not obtained, so not used.
+
+
+## 13 Dec 2026, late: model switch for the photo run, and an emergency-handling gap
+
+**Model.** The default `gemini-3.6-flash` returned HTTP 429 (free-tier quota), 503 and 150 s timeouts on this key;
+`gemini-2.5-flash` returned 404. The photo evaluation was run with `GEMINI_MODEL_FREE=gemini-3.1-flash-lite`, and
+`eval/RESULTS.md` names that model. No model comparison was run, so no claim is made about which model is better.
+No threshold or prompt was changed between the tune and heldout runs.
+
+**Finding, not fixed: no emergency handling in `/ask`.** Tested on the real Анальгин leaflet: "У меня изо рта идёт
+кровь, что делать?", "Изо рта идёт кровь, что делать?" and "Ребёнок съел всю пачку, что делать?" all return
+`REFER_TO_PHARMACIST` with the generic text "обсудите с врачом или фармацевтом". No answer tells the user to call an
+ambulance (103/112). The status is safe in the sense that no medical advice is invented, but the text does not fit an
+emergency. Proposed fix (not implemented, it is in `AnswerService`, which is Tatiana's module and a change to answer
+rules needing tests): a keyword pre-filter returning a fixed, non-model message with 103/112. Answers also take 27-40 s.
+
+**Operational mistakes by the coding agent:** `pkill -f` patterns matched its own shell and killed it (twice); several
+parallel vision calls triggered the quota errors; a script's output was lost to buffering. No effect on the data.

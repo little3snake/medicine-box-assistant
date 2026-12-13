@@ -59,7 +59,7 @@ public final class TextNorm {
 
     /**
      * Tokens prepared for BM25: normalised, stop words removed, stemmed for Russian.
-     * Kazakh ("kk") is not stemmed yet — TODO once a native speaker checks the approach.
+     * Non-Russian text is left unstemmed; English-specific processing is deferred to the next stage.
      */
     public static List<String> indexTokens(String s, String lang) {
         List<String> out = new ArrayList<>();
@@ -168,5 +168,41 @@ public final class TextNorm {
     /** Best of token overlap and edit similarity — robust to OCR typos and extra words. */
     public static double nameSimilarity(String a, String b) {
         return Math.max(tokenJaccard(a, b), editSimilarity(a, b));
+    }
+
+    /**
+     * Words that say nothing about WHICH manufacturer it is: legal forms, country names and generic corporate
+     * words. Without removing them "Образец Фарм" and "Другой Фарм" would look alike, and "ТОО … Казахстан" would not
+     * match the same company written without the legal form.
+     */
+    private static final Set<String> MANUFACTURER_NOISE = Set.of(
+            "тоо", "ооо", "ао", "оао", "зао", "пао", "ип", "llc", "ltd", "inc", "gmbh", "ag", "sa", "co", "corp",
+            "limited", "company", "компания", "корпорация", "завод", "фарм", "фарма", "pharma", "pharm",
+            "фармацевтика", "фармацевтическая", "фармацевтический", "республика", "рк",
+            "медицинских", "медицинские", "препаратов", "препараты", "лекарственных", "средств", "лаборатория",
+            "лаборатории", "laboratories", "laboratorios", "group", "группа", "холдинг", "holding",
+            "казахстан", "россия", "беларусь", "белоруссия", "германия", "индия", "польша", "украина", "турция",
+            "китай", "швейцария", "франция", "италия", "словения", "венгрия", "чехия", "kazakhstan", "russia",
+            "belarus", "germany", "india", "poland", "ukraine", "turkey", "china", "switzerland", "france", "italy");
+
+    private static List<String> manufacturerTokens(String s) {
+        List<String> out = new ArrayList<>();
+        for (String t : tokens(s)) if (!MANUFACTURER_NOISE.contains(t)) out.add(t);
+        return out;
+    }
+
+    /**
+     * Similarity of two manufacturer names in [0, 1]: legal forms, countries and generic corporate words are
+     * ignored, and shared words are counted against the SHORTER name (a package often prints only part of the
+     * legal name). Edit similarity of the cleaned names covers OCR typos. If nothing is left after cleaning,
+     * falls back to {@link #nameSimilarity}.
+     */
+    public static double manufacturerSimilarity(String a, String b) {
+        List<String> x = manufacturerTokens(a), y = manufacturerTokens(b);
+        if (x.isEmpty() || y.isEmpty()) return nameSimilarity(a, b);
+        Set<String> inter = new java.util.HashSet<>(x);
+        inter.retainAll(new java.util.HashSet<>(y));
+        double shared = (double) inter.size() / Math.min(new java.util.HashSet<>(x).size(), new java.util.HashSet<>(y).size());
+        return Math.max(shared, editSimilarity(String.join(" ", x), String.join(" ", y)));
     }
 }

@@ -14,7 +14,8 @@ quote it exactly. If two headings match, the longest wins. Unrecognised lines st
 
 Headings cover the EAEU patient leaflet ("Листок-вкладыш – информация для пациента", numbered sections),
 the current KZ format ("Перечень сведений, необходимых до начала применения", "Рекомендации по применению")
-and the older one ("Способ применения и дозы", "Побочные действия"). Kazakh headings: TODO.
+and the older one ("Способ применения и дозы", "Побочные действия"). The current importer supports
+Russian only. English is planned for a later stage; no Kazakh localization is planned.
 """
 import argparse
 import datetime
@@ -143,14 +144,12 @@ def suggest_catalogue_entry(variant, sections, text=""):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--variant", required=True)
-    ap.add_argument("--lang", default="ru", choices=["ru", "kk"])
+    ap.add_argument("--lang", default="ru", choices=["ru"], help="Current release supports Russian only")
     ap.add_argument("--source-url", required=True)
     ap.add_argument("--input", required=True)
     ap.add_argument("--data-dir", default="data")
     a = ap.parse_args()
 
-    if a.lang != "ru":
-        sys.exit("Only Russian headings are supported so far (Kazakh: TODO with a native speaker).")
     text = pathlib.Path(a.input).read_text(encoding="utf-8")
     sections = split_sections(text)
     if not sections:

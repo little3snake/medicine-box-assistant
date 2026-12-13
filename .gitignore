@@ -1,5 +1,6 @@
 # secrets
 .env
+.env.*
 *.env
 !.env.example
 # build
@@ -18,3 +19,5 @@ backend/logs/
 # eval outputs
 eval/results_*.csv
 __pycache__/
+cache/
+backend/cache/

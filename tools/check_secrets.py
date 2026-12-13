@@ -19,6 +19,7 @@ PATTERNS = [
     ("OpenAI-style key", re.compile(r"sk-[A-Za-z0-9_\-]{20,}")),
     ("Anthropic key", re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}")),
     ("GitHub token", re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}")),
+    ("GitHub fine-grained token", re.compile(r"github_pat_[A-Za-z0-9_]{30,}")),
     ("Private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("Assigned key in config", re.compile(r"(?i)(api[_-]?key|token|secret|password)\s*[=:]\s*['\"]?[A-Za-z0-9_\-]{16,}")),
 ]

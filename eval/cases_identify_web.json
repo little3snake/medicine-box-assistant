@@ -1,0 +1,216 @@
+[
+ {
+  "id": "own-analgin-01",
+  "image": "eval/photos/analgin.jpg",
+  "expected": "analgin-500-tab-bzmp",
+  "expectedFields": {
+   "name": "Анальгин",
+   "strength": "500 мг"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "own-photo-real-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  },
+  "note": "Our own phone photo; the only case whose product IS in the catalogue. The manufacturer is a logo only (BORIMED), so it is not in expectedFields."
+ },
+ {
+  "id": "web-citramon-p-01",
+  "image": "eval/photos_web/ru-citramon-p-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Цитрамон П",
+   "manufacturer": "ОАО «Уралбиофарм»"
+  },
+  "lang": "ru",
+  "split": "tune",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-mukaltin-01",
+  "image": "eval/photos_web/ru-mukaltin-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Мукалтин",
+   "strength": "50 мг",
+   "manufacturer": "ЗАО «Вифитех»"
+  },
+  "lang": "ru",
+  "split": "tune",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-validol-blister-01",
+  "image": "eval/photos_web/ru-validol-blister-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Валидол",
+   "strength": "60 мг"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-validol-blister-02",
+  "image": "eval/photos_web/ru-validol-blister-02.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Валидол",
+   "strength": "60 мг"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-korvalol-01",
+  "image": "eval/photos_web/ru-korvalol-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Корвалол",
+   "manufacturer": "ОАО «Усолье-Сибирский Химфармзавод»"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-korvalol-02",
+  "image": "eval/photos_web/ru-korvalol-02.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Корвалол"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-paracetamol-01",
+  "image": "eval/photos_web/ru-paracetamol-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Парацетамол",
+   "strength": null
+  },
+  "lang": "ru",
+  "split": "tune",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  },
+  "note": "The catalogue holds a fictional SAMPLE 'Парацетамол-Образец' 500 мг; a confident match to it counts as wrong here."
+ },
+ {
+  "id": "web-paracetamol-02",
+  "image": "eval/photos_web/ru-paracetamol-02.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Парацетамол",
+   "strength": "500 мг"
+  },
+  "lang": "ru",
+  "split": "tune",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  },
+  "note": "The catalogue holds a fictional SAMPLE 'Парацетамол-Образец' 500 мг; a confident match to it counts as wrong here."
+ },
+ {
+  "id": "web-ugol-irbit-01",
+  "image": "eval/photos_web/ru-ugol-irbit-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Уголь активированный",
+   "strength": "250 мг",
+   "manufacturer": "ОАО «Ирбитский химико-фармацевтический завод»"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-ugol-irbit-02",
+  "image": "eval/photos_web/ru-ugol-irbit-02.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Уголь активированный",
+   "strength": "250 мг",
+   "manufacturer": "ОАО «Ирбитский химико-фармацевтический завод»"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-ugol-pharmstandard-01",
+  "image": "eval/photos_web/ru-ugol-pharmstandard-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Уголь активированный",
+   "strength": "250 мг",
+   "manufacturer": "ОАО «Фармстандарт-Лексредства»"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-dolgit-01",
+  "image": "eval/photos_web/ru-dolgit-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Долгит",
+   "strength": "5%"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ }
+]

@@ -237,7 +237,7 @@ public class GeminiVisionClient {
     }
 
     /** Removes the literal key and anything shaped like a Google key (AIza… or AQ.…), then caps the length. */
-    static String redact(String s, String apiKey) {
+    public static String redact(String s, String apiKey) {
         if (s == null) return null;
         if (apiKey != null && !apiKey.isBlank()) s = s.replace(apiKey, REDACTED);
         s = AIZA_KEY.matcher(s).replaceAll(REDACTED);

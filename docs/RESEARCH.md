@@ -1,5 +1,11 @@
 # RESEARCH.md — existing solutions and what we learn from them
 
+> **Historical review — superseded for market conclusions on 9 December 2026.**
+> Use [the full Russian market report](MARKET_ANALYSIS_RU.md),
+> [executive summary](MARKET_SUMMARY_RU.md) and [source register](MARKET_SOURCES.md).
+> The older statements below about register search, Kazakh-language exclusivity,
+> generic chatbots and MedScan identity are corrected in section 15 of the new report.
+
 Desk research done 16 Nov 2026, before implementation, from public app-store pages and websites.
 We did not install or test these apps; descriptions are what their developers say about them.
 
@@ -24,9 +30,9 @@ We did not install or test these apps; descriptions are what their developers sa
    variant**, or an explicit "not enough information" / "ask a pharmacist".
 3. **Look-alike variants are the real risk.** Same trade name, different strength or form → different
    dosing. So we measure *incorrect confident matches* separately and ask the user when unsure.
-4. **Language.** None of the apps found offers Kazakh. Our plan includes Russian and Kazakh leaflets,
-   with Kazakh checked by a native speaker (Lecture 5 showed retrieval is much weaker for Kazakh
-   paraphrases, so this needs its own measurement).
+4. **Language — corrected 9 December.** Existing local products already offer multiple languages; see
+   the current market report. Our current release is Russian-only, English is the next stage, and
+   Kazakh localization/corpus/evaluation are out of scope under the user's revised language decision.
 5. **Scope discipline.** We do not try to cover all 25,000+ products in 5 weeks. A curated catalogue of
    40+ variants with an honest evaluation is the goal; coverage is a stretch, not the MVP.
 

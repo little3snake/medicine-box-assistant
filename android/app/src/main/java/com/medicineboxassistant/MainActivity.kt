@@ -1,0 +1,675 @@
+package com.medicineboxassistant
+
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.URI
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val model = ViewModelProvider(this)[MedicineViewModel::class.java]
+        setContent {
+            val density = LocalDensity.current
+            // Respect system font scaling; the optional app control adds another modest increase.
+            CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * if (model.large) 1.15f else 1f)) {
+                MaterialTheme(colorScheme = lightColorScheme(
+                    primary = Color(0xFF2455A6), onPrimary = Color.White,
+                    primaryContainer = Color(0xFFEAF0FC), onPrimaryContainer = Color(0xFF173B78),
+                    secondary = Color(0xFF2455A6), onSecondary = Color.White,
+                    secondaryContainer = Color(0xFFEAF0FC), onSecondaryContainer = Color(0xFF173B78),
+                    background = Color(0xFFF5F7FB), onBackground = Color(0xFF18263D),
+                    surface = Color.White, onSurface = Color(0xFF18263D),
+                    surfaceVariant = Color(0xFFEDF1F8), onSurfaceVariant = Color(0xFF526079),
+                    outline = Color(0xFF748197), outlineVariant = Color(0xFFD8DFEB)
+                ), typography = Typography(
+                    bodyLarge = TextStyle(fontSize = 17.sp, lineHeight = 26.sp),
+                    bodyMedium = TextStyle(fontSize = 17.sp, lineHeight = 26.sp),
+                    bodySmall = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
+                    labelLarge = TextStyle(fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium)
+                )) { MedicineApp(model) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MedicineApp(model: MedicineViewModel) {
+    val context = LocalContext.current
+    var permissionRevision by remember { mutableIntStateOf(0) }
+    val localNetworkPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permissionRevision++
+    }
+    LaunchedEffect(model.demo, model.server) {
+        if (!model.demo && LocalServerAccess.missing(context, model.server)) {
+            localNetworkPermission.launch(LocalServerAccess.PERMISSION)
+        }
+    }
+    var showPackage by remember { mutableStateOf(false) }
+    var editingPackage by remember { mutableStateOf<SavedMedicine?>(null) }
+    var addPlace by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var allPlaces by rememberSaveable { mutableStateOf(false) }
+    var generalQuestion by rememberSaveable { mutableStateOf("") }
+    var generalQuestions by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    fun sendGeneral(text: String) {
+        val question = text.trim()
+        if (question.isEmpty()) return
+        generalQuestions = ArrayList((generalQuestions + question).takeLast(10))
+        generalQuestion = ""
+    }
+    var deleteItem by remember { mutableStateOf<SavedMedicine?>(null) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) model.identifyPhoto(uri)
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if (success) model.cameraUri?.let(model::identifyPhoto)
+    }
+    fun takePhoto() {
+        runCatching {
+            val file = File.createTempFile("package-", ".jpg", context.cacheDir)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+            model.cameraUri = uri
+            camera.launch(uri)
+        }.onFailure { model.reportPhotoFailure() }
+    }
+    BackHandler(model.page != Page.HOME || model.busy) { model.back() }
+    Scaffold(
+        topBar = {
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(Modifier.size(36.dp), color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(11.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Medication, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+                    }
+                    Text("Medicine Box", Modifier.weight(1f).padding(start = 10.dp), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    FilledTonalButton(onClick = model::toggleText, enabled = !model.busy,
+                        shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(8.dp),
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.primary)) {
+                        Text("Аа", modifier = Modifier.semantics { contentDescription = if (model.large) "Обычный размер текста" else "Увеличить текст" }, fontSize = 18.sp)
+                    }
+                    IconButton(onClick = { model.navigate(Page.SETTINGS) }, enabled = !model.busy) {
+                        Icon(Icons.Outlined.Settings, "Настройки подключения")
+                    }
+                }
+            }
+        },
+        bottomBar = {
+            Column(Modifier.navigationBarsPadding().imePadding()) {
+                if (model.page == Page.CHAT) {
+                    QuestionComposer(
+                        question = if (model.confirmed) model.question else generalQuestion,
+                        onChange = { if (model.confirmed) model.question = it.take(2000) else generalQuestion = it.take(500) },
+                        onSend = { if (model.confirmed) model.ask() else sendGeneral(generalQuestion) },
+                        onSuggestion = if (model.confirmed) { text -> model.ask(text) } else null,
+                        busy = model.busy,
+                    )
+                }
+                AppNavigation(model)
+            }
+        }
+    ) { padding ->
+        val listState = rememberLazyListState()
+        LaunchedEffect(model.page) { listState.scrollToItem(0) }
+        LaunchedEffect(model.entries.size) { if (model.entries.isNotEmpty()) listState.animateScrollToItem(0) }
+        LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState,
+            contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            if (model.busy) {
+                item { Title("Подождите немного", model.progress) }
+                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                item { Text("Распознавание фото иногда занимает до нескольких минут. Можно отменить запрос.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { SecondaryAction("Отменить запрос", model::back) }
+            } else {
+                if (model.demo) item { Label("Демо · учебные данные, API не вызывается") }
+                when (model.page) {
+                    Page.HOME -> {
+                        item { Title("Найти лекарство", "Добавьте фото упаковки.") }
+                        item { PackageIllustration() }
+                        item { ActionGroup {
+                            PrimaryAction("Сфотографировать упаковку", ::takePhoto, Icons.Outlined.PhotoCamera)
+                            SecondaryAction("Выбрать фото", { gallery.launch("image/*") }, Icons.Outlined.Image)
+                            TextButton(onClick = { model.navigate(Page.MANUAL) }, modifier = Modifier.fillMaxWidth()) { Text("Найти по названию") }
+                        } }
+                    }
+                    Page.MANUAL -> {
+                        item { BackAction(model) }
+                        item { Title("Данные с упаковки", "Заполните по фото или введите название вручную.") }
+                        item { ActionGroup {
+                            SecondaryAction("Заполнить по фото", ::takePhoto, Icons.Outlined.PhotoCamera)
+                            TextButton(onClick = { gallery.launch("image/*") }) { Text("Выбрать фото из галереи") }
+                        } }
+                        item { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Field("Название лекарства", model.fields.name) { model.editFields(model.fields.copy(name = it)) }
+                            Field("Дозировка на упаковке", model.fields.strength) { model.editFields(model.fields.copy(strength = it)) }
+                            Field("Форма выпуска", model.fields.form) { model.editFields(model.fields.copy(form = it)) }
+                            Field("Производитель", model.fields.manufacturer) { model.editFields(model.fields.copy(manufacturer = it)) }
+                        } }
+                        item { PrimaryAction("Найти лекарство", model::searchFields, Icons.Outlined.Search, model.fields.name.isNotBlank()) }
+                    }
+                    Page.CANDIDATES -> {
+                        val candidates = model.identification?.candidates.orEmpty()
+                        item { BackAction(model) }
+                        item { Title(if (candidates.isEmpty()) "Не нашли подходящий вариант" else "Какой вариант на вашей упаковке?",
+                            if (candidates.isEmpty()) "Каталог пока небольшой. Проверьте данные или попробуйте другое фото."
+                            else "Сверьте дозировку и производителя. Затем подтвердите упаковку.") }
+                        candidates.forEach { candidate -> item(key = candidate.variantId) {
+                            OutlinedCard(onClick = { model.choose(candidate) }, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                                Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(candidate.label, Modifier.weight(1f), fontSize = 18.sp)
+                                    Icon(Icons.Outlined.ChevronRight, null)
+                                }
+                            }
+                        } }
+                        item { SecondaryAction("Исправить данные", { model.navigate(Page.MANUAL) }) }
+                        item { SecondaryAction("Выбрать другое фото", { gallery.launch("image/*") }) }
+                    }
+                    Page.CONFIRM -> {
+                        val product = model.product
+                        item { BackAction(model) }
+                        item { Title("Проверьте упаковку", "Название, дозировка и производитель должны совпадать.") }
+                        item { PhotoPreview(model.photo) }
+                        if (product != null) {
+                            item { ProductDetails(product) }
+                            if (product.sample) item { Label("Учебный образец. Медицинские ответы по нему недоступны.") }
+                            item { ActionGroup {
+                                PrimaryAction("Всё совпадает, продолжить", model::confirm, Icons.Outlined.Check)
+                                SecondaryAction("Исправить данные", { model.navigate(Page.MANUAL) })
+                                TextButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать другое фото") }
+                            } }
+                        }
+                    }
+                    Page.CHAT -> {
+                        val product = model.product
+                        if (!model.confirmed) {
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Title("Чат", "Выберите упаковку для вопроса по инструкции или напишите свой вопрос ниже.")
+                                    PrimaryAction("Выбрать из аптечки", { model.navigate(Page.CABINET) }, Icons.Outlined.Inventory2)
+                                    SecondaryAction("Найти лекарство", { model.navigate(Page.MANUAL) }, Icons.Outlined.Search)
+                                }
+                            }
+                            generalQuestions.asReversed().forEach { question ->
+                                item {
+                                    Exchange(ChatEntry(question, MedicineAnswer("REFER_TO_PHARMACIST",
+                                        "Общий чат пока даёт только справочную подсказку. Если вопрос о симптомах или выборе лекарства, обсудите его с врачом или фармацевтом. Чтобы прочитать инструкцию к конкретному препарату, прикрепите упаковку.",
+                                        emptyList())))
+                                }
+                            }
+                        }
+                        if (product != null && model.confirmed) {
+                            item {
+                                Column {
+                                    SelectedProduct(product)
+                                    TextButton(onClick = { model.navigate(Page.MANUAL) }) { Text("Сменить упаковку") }
+                                    TextButton(onClick = model::detachPackage) { Text("Убрать упаковку") }
+                                }
+                            }
+                            // Latest exchange first, so the new answer remains visible without a nested scroll view.
+                            model.entries.asReversed().forEachIndexed { index, entry -> item(key = "exchange-${model.entries.size - index}") {
+                                Exchange(entry)
+                            } }
+                            item { ActionGroup {
+                                SecondaryAction("Открыть инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
+                                SecondaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
+                            } }
+                        }
+                    }
+                    Page.LEAFLET -> {
+                        item { BackAction(model, "К вопросам") }
+                        item { Title("Инструкция", model.product?.label.orEmpty()) }
+                        model.leaflet?.let { leaflet ->
+                            item { SourceLink(leaflet.sourceUrl) }
+                            leaflet.sections.forEach { section -> item(key = section.id) { EvidencePanel(section.title, section.text) } }
+                        }
+                    }
+                    Page.CABINET -> {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Моя аптечка", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                                    PlacePicker(model.places, model.selectedPlace, onSelect = {
+                                    model.selectPlace(it)
+                                    allPlaces = false
+                                }, allPlaces = allPlaces, onAllPlaces = { allPlaces = true },
+                                    onAddPlace = { addPlace = true }, compact = true)
+                                }
+                                if (model.cabinetResults("", true).isNotEmpty()) Field("Найти лекарство", query) { query = it }
+                            }
+                        }
+                        val results = model.cabinetResults(query, allPlaces)
+                        if (results.isEmpty()) item {
+                            Text(if (query.isBlank()) "Здесь пока нет упаковок" else "По этому запросу ничего не найдено")
+                        }
+                        item { PrimaryAction("Добавить лекарство", model::beginNew) }
+                        results.forEach { item -> item(key = item.entryId) {
+                            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
+                                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(item.product.label, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                                    Label(if (item.demo) "Демозапись" else "Сохранённая упаковка")
+                                    SecondaryAction("Открыть упаковку", { model.openSaved(item) })
+                                    if (allPlaces || query.isNotBlank()) Label(item.place)
+                                    Label(item.expiry?.let { "Годен до: $it" } ?: "Срок годности не указан")
+                                    TextButton(onClick = { editingPackage = item; showPackage = true }) { Text("Изменить место или срок") }
+                                    TextButton(onClick = { deleteItem = item }) { Text("Удалить из аптечки") }
+                                }
+                            }
+                        } }
+                    }
+                    Page.ERROR -> {
+                        item { BackAction(model, "Вернуться") }
+                        item { Title(model.errorTitle, model.error) }
+                        model.product?.let { item { SelectedProduct(it) } }
+                        item { ActionGroup {
+                            if (model.canRetry) PrimaryAction("Повторить", model::retryRequest, Icons.Outlined.Refresh)
+                            SecondaryAction("Ввести данные вручную", { model.navigate(Page.MANUAL) })
+                            SecondaryAction("Выбрать другое фото", { gallery.launch("image/*") })
+                            TextButton(onClick = { model.navigate(Page.SETTINGS) }) { Text("Настройки подключения") }
+                        } }
+                    }
+                    Page.SETTINGS -> item { ConnectionSettings(model, permissionRevision) {
+                        localNetworkPermission.launch(LocalServerAccess.PERMISSION)
+                    } }
+                }
+                if (model.page != Page.CHAT) item { Disclaimer() }
+            }
+        }
+    }
+    if (showPackage) {
+        PackageDialog(model.places, editingPackage?.place ?: model.selectedPlace, editingPackage?.expiry,
+            onDismiss = { showPackage = false; editingPackage = null },
+            onSave = { place, expiry ->
+                model.savePackage(place, expiry, editingPackage)
+                showPackage = false
+                editingPackage = null
+                model.selectPlace(place)
+                model.navigate(Page.CABINET)
+            })
+    }
+    if (addPlace) {
+        var name by rememberSaveable { mutableStateOf("") }
+        var invalid by rememberSaveable { mutableStateOf(false) }
+        AlertDialog(onDismissRequest = { addPlace = false }, title = { Text("Добавить место") },
+            text = {
+                Column {
+                    Field("Название места", name) { name = it; invalid = false }
+                    if (invalid) Text("Введите новое название длиной до 40 символов.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { if (model.addPlace(name)) { addPlace = false; allPlaces = false } else invalid = true }) { Text("Добавить") } },
+            dismissButton = { TextButton(onClick = { addPlace = false }) { Text("Отмена") } })
+    }
+    deleteItem?.let { item -> AlertDialog(onDismissRequest = { deleteItem = null }, title = { Text("Удалить упаковку?") },
+        text = { Text(item.product.label) }, confirmButton = { TextButton(onClick = { model.removeSaved(item); deleteItem = null }) { Text("Удалить") } },
+        dismissButton = { TextButton(onClick = { deleteItem = null }) { Text("Отмена") } }) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun PlacePicker(
+    places: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    allPlaces: Boolean = false,
+    onAllPlaces: (() -> Unit)? = null,
+    onAddPlace: (() -> Unit)? = null,
+    compact: Boolean = false,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = (if (compact) Modifier.widthIn(max = 150.dp) else Modifier.fillMaxWidth()).heightIn(min = 48.dp),
+        ) {
+            Text(if (allPlaces) "Все аптечки" else selected, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Icon(Icons.Outlined.ExpandMore, contentDescription = null)
+        }
+        if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false }) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)
+                .heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+            Text("Выбрать аптечку", Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge)
+            places.forEach { place ->
+                DropdownMenuItem(
+                    text = { Text(place) },
+                    onClick = { expanded = false; onSelect(place) },
+                    trailingIcon = if (!allPlaces && place == selected) {
+                        { Icon(Icons.Outlined.Check, contentDescription = "Выбрано") }
+                    } else null,
+                )
+            }
+            if (onAllPlaces != null) {
+                DropdownMenuItem(text = { Text("Все аптечки") }, onClick = { expanded = false; onAllPlaces() },
+                    trailingIcon = if (allPlaces) {
+                        { Icon(Icons.Outlined.Check, contentDescription = "Выбрано") }
+                    } else null)
+            }
+            if (onAddPlace != null) {
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text("Добавить место") }, onClick = { expanded = false; onAddPlace() })
+            }
+        }
+        }
+    }
+}
+
+@Composable private fun PackageDialog(
+    places: List<String>, defaultPlace: String, defaultExpiry: String?, onDismiss: () -> Unit,
+    onSave: (String, java.time.LocalDate?) -> Unit,
+) {
+    var place by rememberSaveable { mutableStateOf(defaultPlace) }
+    var expiry by rememberSaveable { mutableStateOf(defaultExpiry.orEmpty()) }
+    var invalid by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Данные упаковки") },
+        text = {
+            Column {
+                PlacePicker(places, place, onSelect = { place = it })
+                Field("Годен до (ГГГГ-ММ-ДД, необязательно)", expiry) { expiry = it; invalid = false }
+                if (invalid) Text("Введите дату в формате ГГГГ-ММ-ДД, например 2027-05-31.")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val value = expiry.trim()
+                val date = runCatching { java.time.LocalDate.parse(value) }.getOrNull()
+                if (value.isNotEmpty() && date == null) invalid = true else onSave(place, date)
+            }) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } })
+}
+
+@Composable private fun Title(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, Modifier.semantics { heading() }, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.SemiBold)
+        if (subtitle.isNotBlank()) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 17.sp)
+    }
+}
+@Composable private fun Label(text: String) { Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
+@Composable private fun BackAction(model: MedicineViewModel, label: String = "На главную") {
+    TextButton(onClick = model::back) { Icon(Icons.Outlined.ArrowBack, null); Spacer(Modifier.width(8.dp)); Text(label) }
+}
+@Composable private fun ActionGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+}
+@Composable private fun PrimaryAction(text: String, onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null, enabled: Boolean = true) {
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled, shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(16.dp),
+        colors = ButtonDefaults.buttonColors(disabledContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+        icon?.let { Icon(it, null); Spacer(Modifier.width(10.dp)) }; Text(text, fontSize = 17.sp)
+    }
+}
+@Composable private fun SecondaryAction(text: String, onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null, enabled: Boolean = true) {
+    OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled,
+        shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = MaterialTheme.colorScheme.surface,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
+        Text(text, Modifier.weight(1f), fontSize = 17.sp); icon?.let { Spacer(Modifier.width(10.dp)); Icon(it, null) }
+    }
+}
+@Composable private fun Field(label: String, text: String, onChange: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        OutlinedTextField(text, onChange, modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+            colors = inputColors(), shape = RoundedCornerShape(12.dp), maxLines = 3)
+    }
+}
+@Composable private fun Step(number: Int, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) { Text(number.toString(), Modifier.padding(horizontal = 11.dp, vertical = 5.dp)) }
+        Text(text, Modifier.padding(start = 12.dp), fontSize = 16.sp)
+    }
+}
+@Composable private fun PackageIllustration() {
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(20.dp)) {
+        Row(Modifier.padding(22.dp).heightIn(min = 84.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Surface(Modifier.width(108.dp).heightIn(min = 78.dp), color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                Row {
+                    Box(Modifier.width(8.dp).height(78.dp).background(MaterialTheme.colorScheme.primary))
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("УПАКОВКА", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Box(Modifier.width(48.dp).height(4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
+                        Box(Modifier.width(38.dp).height(4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
+                    }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.QrCodeScanner, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                Text("Название и дозировка", color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 13.sp)
+            }
+        }
+    }
+}
+@Composable private fun PhotoPreview(uri: Uri?) {
+    if (uri == null) return
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                val options = BitmapFactory.Options()
+                while (maxOf(bounds.outWidth, bounds.outHeight) / options.inSampleSize > 1200) options.inSampleSize *= 2
+                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    bitmap?.let { Surface(shape = RoundedCornerShape(16.dp)) { Image(it, "Ваше фото упаковки", Modifier.fillMaxWidth().heightIn(max = 180.dp), contentScale = ContentScale.Fit) } }
+}
+@Composable private fun ProductDetails(product: MedicineProduct) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(product.name, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            listOf("Дозировка" to product.strength, "Форма выпуска" to product.form, "Производитель" to product.manufacturer).forEach { (title, text) ->
+                Column { Label(title); Text(text.ifBlank { "Не указан — сверьте с упаковкой" }, fontSize = 18.sp, fontWeight = FontWeight.Medium) }
+            }
+        }
+    }
+}
+@Composable private fun SelectedProduct(product: MedicineProduct) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.CheckCircleOutline, null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(product.name, fontWeight = FontWeight.SemiBold); Label("${product.strength} · ${product.form}") }
+        }
+    }
+}
+@Composable private fun QuestionComposer(
+    question: String,
+    onChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onSuggestion: ((String) -> Unit)?,
+    busy: Boolean,
+) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (onSuggestion != null) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("Для чего применяется?", "Противопоказания", "Побочные действия", "Как хранить?").forEach { suggestion ->
+                        SuggestionChip(
+                            onClick = { onSuggestion(suggestion) },
+                            label = { Text(suggestion, fontSize = 16.sp) },
+                            enabled = !busy,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = question,
+                onValueChange = onChange,
+                label = { Text("Ваш вопрос", fontSize = 16.sp) },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
+                modifier = Modifier.fillMaxWidth(),
+                colors = inputColors(),
+                shape = RoundedCornerShape(12.dp),
+                maxLines = 3,
+                enabled = !busy,
+            )
+            PrimaryAction("Отправить вопрос", onSend, Icons.Outlined.ArrowUpward, question.isNotBlank() && !busy)
+        }
+    }
+}
+@Composable private fun Exchange(entry: ChatEntry) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Surface(Modifier.align(Alignment.End).fillMaxWidth(.9f), color = MaterialTheme.colorScheme.primaryContainer,
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp)) {
+            Text(entry.question, Modifier.padding(16.dp), fontSize = 18.sp)
+        }
+        val title = when (entry.response.status) {
+            "ANSWERED" -> "По инструкции к этой упаковке"
+            "CLARIFY" -> "Уточните вопрос"
+            "REFER_TO_PHARMACIST" -> "Нужна консультация специалиста"
+            else -> "Недостаточно сведений в инструкции"
+        }
+        Text(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+        Text(entry.response.answer, fontSize = 18.sp, lineHeight = 27.sp)
+        entry.response.quotes.forEach { EvidencePanel(it.section, it.text, it.sourceUrl) }
+        HorizontalDivider()
+    }
+}
+@Composable private fun EvidencePanel(title: String, text: String, sourceUrl: String = "") {
+    var expanded by remember(text) { mutableStateOf(false) }
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(10.dp)) {
+            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                Text(title, Modifier.weight(1f), fontSize = 17.sp)
+                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (expanded) "Свернуть" else "Развернуть")
+            }
+            if (expanded) { Text(text, Modifier.padding(8.dp), fontSize = 18.sp, lineHeight = 27.sp); SourceLink(sourceUrl) }
+        }
+    }
+}
+
+@Composable private fun inputColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surface,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+    disabledContainerColor = MaterialTheme.colorScheme.surface,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
+    unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
+)
+
+@Composable private fun Disclaimer() {
+    Text("Помогает читать инструкцию.\nНе заменяет консультацию врача.", fontSize = 13.sp,
+        lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable private fun AppNavigation(model: MedicineViewModel) {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(Triple("Поиск", Page.HOME, Icons.Outlined.Search),
+                    Triple("Аптечка", Page.CABINET, Icons.Outlined.Inventory2),
+                    Triple("Чат", Page.CHAT, Icons.Outlined.ChatBubbleOutline)).forEach { (text, page, icon) ->
+                    val active = page == when (model.page) {
+                        Page.CABINET -> Page.CABINET
+                        Page.CHAT, Page.LEAFLET -> Page.CHAT
+                        else -> Page.HOME
+                    }
+                    TextButton(onClick = { model.navigate(page) }, enabled = !model.busy,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics { selected = active }, shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.textButtonColors(
+                            containerColor = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            contentColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(icon, null, Modifier.size(22.dp)); Text(text, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable private fun SourceLink(url: String) {
+    val context = LocalContext.current
+    val source = runCatching { URI(url) }.getOrNull()
+    var failed by remember { mutableStateOf(false) }
+    if (source?.scheme == "https" && !source.host.isNullOrBlank() && source.userInfo == null) {
+        TextButton(onClick = { failed = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.isFailure }) {
+            Text("Открыть источник инструкции"); Spacer(Modifier.width(8.dp)); Icon(Icons.Outlined.OpenInNew, null)
+        }
+    }
+    if (failed) Text("Не удалось открыть браузер.", color = MaterialTheme.colorScheme.error)
+}
+@Composable private fun ConnectionSettings(model: MedicineViewModel, permissionRevision: Int, requestLocalAccess: () -> Unit) {
+    val context = LocalContext.current
+    var url by remember(model.server) { mutableStateOf(model.server) }
+    var demo by remember(model.demo) { mutableStateOf(model.demo) }
+    var invalid by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        BackAction(model)
+        Title("Подключение", "Настройки для разработки. Ключ модели хранится только на сервере.")
+        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(demo, { demo = it }); Text("Учебный деморежим") }
+        Field("Адрес сервера", url) { url = it; invalid = false }
+        Label("Эмулятор: http://10.0.2.2:8080. На телефоне нужен адрес компьютера в общей сети.")
+        val missingLocalAccess = remember(url, permissionRevision) { LocalServerAccess.missing(context, url) }
+        if (missingLocalAccess) {
+            Text("Android требует разрешение для подключения к серверу на вашем компьютере.")
+            SecondaryAction("Разрешить доступ к локальной сети", requestLocalAccess)
+        }
+        if (invalid) Text("Проверьте адрес: http:// или https:// и имя сервера.", color = MaterialTheme.colorScheme.error)
+        PrimaryAction("Сохранить подключение", { runCatching { model.configure(url, demo) }.onFailure { invalid = true } })
+        SecondaryAction("Проверить сохранённый сервер", model::checkConnection)
+        if (model.connectionStatus.isNotBlank()) Text(model.connectionStatus)
+    }
+}

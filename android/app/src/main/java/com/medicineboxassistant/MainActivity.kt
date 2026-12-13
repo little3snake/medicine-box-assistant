@@ -571,17 +571,17 @@ private fun MedicineApp(model: MedicineViewModel) {
 
 internal fun matchesIndications(question: String, indications: String): Boolean {
     val complaintTerms = listOf(
-        "головн\\w* (?:и зубн\\w* )?бол\\w*|болит голов\\w*|давит в висках",
-        "зубн\\w* бол\\w*|болит зуб\\w*",
-        "диаре\\w*|понос",
-        "бол\\w* в живот\\w*|болит живот",
-        "лихорад\\w*|повышенн\\w* температур\\w*",
-        "тошнот\\w*|тошнит",
-        "каш(?:ель|л\\w*)",
-        "бол\\w* в горл\\w*|болит горло",
-    ).map { Regex("(?iuU)\\b(?:$it)\\b") }
+        "головн\\p{L}* (?:и зубн\\p{L}* )?бол\\p{L}*|болит голов\\p{L}*|давит в висках",
+        "зубн\\p{L}* бол\\p{L}*|болит зуб\\p{L}*",
+        "диаре\\p{L}*|понос",
+        "бол\\p{L}* в живот\\p{L}*|болит живот",
+        "лихорад\\p{L}*|повышенн\\p{L}* температур\\p{L}*",
+        "тошнот\\p{L}*|тошнит",
+        "каш(?:ель|л\\p{L}*)",
+        "бол\\p{L}* в горл\\p{L}*|болит горло",
+    ).map { Regex("(?iu)(?<![\\p{L}\\p{N}])(?:$it)(?![\\p{L}\\p{N}])") }
     // Require every recognized complaint and avoid treating a mention of absence as a match.
-    if (Regex("(?iuU)\\b(?:нет|без|не|если)\\b").containsMatchIn(question)) return false
+    if (Regex("(?iu)(?<![\\p{L}\\p{N}])(?:нет|без|не|если)(?![\\p{L}\\p{N}])").containsMatchIn(question)) return false
     val requested = complaintTerms.filter { it.containsMatchIn(question) }
     return requested.isNotEmpty() && requested.all { it.containsMatchIn(indications) }
 }
@@ -635,15 +635,15 @@ internal fun hasUrgentSymptom(question: String): Boolean {
 }
 
 private fun hasReportedMouthOrThroatBleeding(text: String): Boolean {
-    val bleeding = Regex("(?U)\\b(?:кровь|крови|кровью|кровоточ\\w*|кровотечен\\w*)\\b")
-    val location = Regex("(?U)\\b(?:горл\\w*|рот|рта|рту|полост\\w* рта)\\b")
-    val negation = Regex("(?U)\\b(?:нет|без|если|не)\\b")
-    return text.split(Regex("[.!?;\\n]|(?U)\\b(?:но|однако|зато)\\b")).any { clause ->
+    val bleeding = Regex("(?<![\\p{L}\\p{N}])(?:кровь|крови|кровью|кровоточ\\p{L}*|кровотечен\\p{L}*)(?![\\p{L}\\p{N}])")
+    val location = Regex("(?<![\\p{L}\\p{N}])(?:горл\\p{L}*|рот|рта|рту|полост\\p{L}* рта)(?![\\p{L}\\p{N}])")
+    val negation = Regex("(?<![\\p{L}\\p{N}])(?:нет|без|если|не)(?![\\p{L}\\p{N}])")
+    return text.split(Regex("[.!?;\\n]|(?<![\\p{L}\\p{N}])(?:но|однако|зато)(?![\\p{L}\\p{N}])")).any { clause ->
         location.containsMatchIn(clause) && bleeding.findAll(clause).any { sign ->
             val before = clause.substring(0, sign.range.first)
             val after = clause.substring(sign.range.last + 1).trimStart()
             !negation.containsMatchIn(before) &&
-                !Regex("(?U)^(?:(?:из\\s+горл\\w*|изо?\\s+рта)\\s+)?(?:нет|не идет|не течет)\\b").containsMatchIn(after)
+                !Regex("^(?:(?:из\\s+горл\\p{L}*|изо?\\s+рта)\\s+)?(?:нет|не идет|не течет)(?![\\p{L}\\p{N}])").containsMatchIn(after)
         }
     }
 }

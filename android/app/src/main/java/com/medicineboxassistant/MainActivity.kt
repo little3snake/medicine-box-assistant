@@ -314,10 +314,10 @@ private fun MedicineApp(model: MedicineViewModel) {
                                                 enabled = clarificationInput.isNotBlank())
                                         } else if (index == generalQuestions.lastIndex &&
                                             answer.startsWith("В доступных аптечках сохранены")) {
-                                            SecondaryAction("Выбрать лекарство из доступных аптечек", {
+                                            PrimaryAction("Выбрать лекарство", {
                                                 pickFromAvailablePlaces = true
                                                 pickSaved = true
-                                            })
+                                            }, Icons.Outlined.Inventory2)
                                         }
                                     }
                                 }
@@ -333,7 +333,10 @@ private fun MedicineApp(model: MedicineViewModel) {
                             }
                             item { ActionGroup {
                                 if (product.sample && !model.demo) Label("Учебная запись. Для проверки ответа выберите лекарство с официальной инструкцией.")
-                                else SecondaryAction("Открыть инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
+                                else {
+                                    if (!model.demo) LeafletOverview(model.server, product.id)
+                                    SecondaryAction("Открыть полную инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
+                                }
                             } }
                             model.entries.forEachIndexed { index, entry ->
                                 item(key = "exchange-$index") { Exchange(entry) { model.openLeaflet(it) } }
@@ -946,6 +949,41 @@ private fun formLabel(value: String): String = when (value) {
         HorizontalDivider()
     }
 }
+@Composable private fun LeafletOverview(server: String, productId: String) {
+    var leaflet by remember(server, productId) { mutableStateOf<MedicineLeaflet?>(null) }
+    var failed by remember(server, productId) { mutableStateOf(false) }
+    var attempt by remember(server, productId) { mutableIntStateOf(0) }
+    LaunchedEffect(server, productId, attempt) {
+        failed = false
+        try {
+            leaflet = MedboxApi(server).leaflet(productId)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+    val document = leaflet
+    when {
+        failed -> {
+            Label("Не удалось загрузить сведения из инструкции.")
+            TextButton(onClick = { attempt++ }) { Text("Повторить загрузку") }
+        }
+        document == null -> Label("Загружаем сведения из инструкции…")
+        else -> {
+            val sectionTitles = listOf("показания к применению", "противопоказания", "способ применения и дозы")
+            val sections = sectionTitles.mapNotNull { title ->
+                document.sections.firstOrNull { it.title.trim().equals(title, ignoreCase = true) && it.text.isNotBlank() }
+            }
+            if (sections.isNotEmpty()) {
+                Text("Основное из инструкции", style = MaterialTheme.typography.titleMedium)
+                sections.forEach { section -> EvidencePanel(section.title, section.text, document.sourceUrl) }
+                Label("Сведения из инструкции. Как применять препарат в вашем случае, уточните у врача или фармацевта.")
+            }
+        }
+    }
+}
+
 @Composable private fun EvidencePanel(title: String, text: String, sourceUrl: String = "", initiallyExpanded: Boolean = false) {
     var expanded by remember(text, initiallyExpanded) { mutableStateOf(initiallyExpanded) }
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,

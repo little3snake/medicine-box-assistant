@@ -305,3 +305,23 @@ openly in README and REFLECTION.
 - Assumed the installed Java 21 could compile; it was a JRE ("No compiler is provided"). Used a JDK from an IDE extension.
 - Declared a test fake `final` and then subclassed it.
 - Reused `GeminiVisionClient.redact` from another package while it was package-private.
+
+## 13 December 2026, evening: web photos as test inputs
+
+No team member had own package photos beyond one (`eval/photos/analgin.jpg`) and time was short, so we added photos
+from **Wikimedia Commons**. Why Commons: its files carry explicit open licences (CC BY, CC BY-SA, CC0), which allows
+keeping them in a public repo with attribution. Pharmacy-site images and MedElement text were not used (rights unclear).
+Method: public API, identifying User-Agent, one request per 1-2 s; 15 candidates fetched, 11 viewed, 6 kept.
+Sources, authors and licences: `eval/photos_web/ATTRIBUTION.md`.
+
+What these photos can and cannot show (also stated in ATTRIBUTION.md):
+- They are Russian-registered products (Цитрамон П, Мукалтин, Валидол, Корвалол); none is in our catalogue and none is
+  a Kazakhstan-market product. Every case therefore has `expected: null`: a confident match would be a confident wrong match.
+- They are clean studio-style shots, much easier than hand-held phone photos. Results on them are an optimistic bound.
+- The cases (`eval/cases_identify_web.json`, 6 cases, 4 products) were written by the coding agent from the images
+  (`reviewed: false`). Same product, same split: tune = Цитрамон П, Мукалтин; heldout = Валидол x2, Корвалол x2.
+- **Not run**: the vision model needs `GEMINI_API_KEY`, which was not available. No numbers exist for these cases yet.
+
+Rejected on purpose: a model-written "paracetamol leaflet" returned by a web search (not an official text; using it would
+break AGENTS.md rule 7), and bulk-fetching leaflets from MedElement or the register's internal API (terms unclear).
+data.egov.kz publishes the register as open data but needs a personal API key; not obtained, so not used.

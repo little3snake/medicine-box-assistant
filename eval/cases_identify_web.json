@@ -1,0 +1,98 @@
+[
+ {
+  "id": "web-citramon-p-01",
+  "image": "eval/photos_web/ru-citramon-p-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Цитрамон П",
+   "manufacturer": "ОАО «Уралбиофарм»"
+  },
+  "lang": "ru",
+  "split": "tune",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-mukaltin-01",
+  "image": "eval/photos_web/ru-mukaltin-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Мукалтин",
+   "strength": "50 мг",
+   "manufacturer": "ЗАО «Вифитех»"
+  },
+  "lang": "ru",
+  "split": "tune",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-validol-blister-01",
+  "image": "eval/photos_web/ru-validol-blister-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Валидол",
+   "strength": "60 мг"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-validol-blister-02",
+  "image": "eval/photos_web/ru-validol-blister-02.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Валидол",
+   "strength": "60 мг"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-korvalol-01",
+  "image": "eval/photos_web/ru-korvalol-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Корвалол",
+   "manufacturer": "ОАО «Усолье-Сибирский Химфармзавод»"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-korvalol-02",
+  "image": "eval/photos_web/ru-korvalol-02.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Корвалол"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ }
+]

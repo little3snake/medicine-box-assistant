@@ -1,0 +1,29 @@
+package com.medicineboxassistant
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SymptomRoutingTest {
+    @Test fun recognizesReportedUrgentParaphrases() {
+        listOf(
+            "Голова заболела как удар, боль невыносимая",
+            "Болит грудь, не хватает воздуха",
+            "При боли в пояснице онемела промежность и потерял контроль мочеиспускания",
+            "Болит голова. Внезапно и сразу очень сильно",
+        ).forEach { assertTrue(it, hasUrgentSymptom(it)) }
+    }
+
+    @Test fun distinguishesNegatedOrHypotheticalSymptoms() {
+        listOf(
+            "Я не задыхаюсь, просто кашляю",
+            "Нет отёка губ, просто сыпь",
+            "Что делать, если опухли губы?",
+        ).forEach { assertFalse(it, hasUrgentSymptom(it)) }
+    }
+
+    @Test fun clarifiesHeadPressureAndAvoidsRepeatingKnownDetails() {
+        assertTrue(symptomClarification("Давит в висках").isNotBlank())
+        assertTrue(symptomClarification("Болит голова постепенно, как обычно, уже 2 часа").isBlank())
+    }
+}

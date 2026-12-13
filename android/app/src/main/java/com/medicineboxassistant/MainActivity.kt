@@ -129,6 +129,9 @@ private fun MedicineApp(model: MedicineViewModel) {
         clarificationInput = ""
         val answer = when {
             hasUrgentSymptom(context) -> "Вызовите скорую сейчас. В Казахстане можно позвонить по номеру 103 или 112."
+            context.contains("если", ignoreCase = true) &&
+                hasUrgentSymptom(context.substringAfterLast("если", "").trim()) ->
+                "Если это происходит сейчас, вызовите скорую. В Казахстане можно позвонить по номеру 103 или 112."
             else -> {
                 clarification = if (followUp) "" else symptomClarification(question)
                 clarification.ifEmpty {
@@ -518,10 +521,11 @@ private fun MedicineApp(model: MedicineViewModel) {
         dismissButton = { TextButton(onClick = { deleteItem = null }) { Text("Отмена") } }) }
 }
 
-private fun symptomClarification(question: String): String {
+internal fun symptomClarification(question: String): String {
     val text = question.lowercase()
+    if (Regex("постепенн.{0,30}(как обычно|как раньше)|(как обычно|как раньше).{0,30}постепенн").containsMatchIn(text)) return ""
     return when {
-        Regex("головн.{0,8} бол|болит голов|голов[ауе] болит|мигрен").containsMatchIn(text) ->
+        Regex("головн.{0,8} бол|болит голов|голов[ауе] болит|мигрен|давит в висках").containsMatchIn(text) ->
             "Подскажите, боль началась внезапно и сразу стала сильной или нарастала постепенно? Она похожа на ту, что у вас уже бывала?"
         Regex("груд[ьиуе]|за грудин").containsMatchIn(text) ->
             "Есть ли вместе с болью одышка или холодный пот? Отдаёт ли боль в руку, шею или челюсть?"
@@ -541,7 +545,7 @@ private fun symptomClarification(question: String): String {
     }
 }
 
-private fun hasUrgentSymptom(question: String): Boolean {
+internal fun hasUrgentSymptom(question: String): Boolean {
     val text = question.lowercase().replace('ё', 'е')
     return Regex(
         "внезапно (возникла |началась )?(очень |резко )?сильная (головная боль|боль в животе)" +
@@ -550,10 +554,13 @@ private fun hasUrgentSymptom(question: String): Boolean {
             "|болит грудь.{0,30}(и трудно дышать|и одышка)" +
             "|голов[ауы].{0,30}(резко|внезапно).{0,20}(сильн|очень болит)" +
             "|внезапно.{0,16}(сильно заболела голова|сильно заболел живот)" +
-            "|(опухли|распухли) губы|(опух|распух) язык"
+            "|(опухли|распухли) губы|(опух|распух) язык" +
+            "|голов[ауы].{0,20}(заболела )?как удар.{0,35}(невыносим|сильн)" +
+            "|(болит грудь|боль в груди).{0,35}не хватает воздуха" +
+            "|(поясниц|спин).{0,45}онемел.{0,12}промежност.{0,45}(мочеиспуск|мочев)"
     ).findAll(text).any { match ->
         val preceding = text.substring((match.range.first - 24).coerceAtLeast(0), match.range.first)
-        !Regex("(нет|без|не было|если)\\s*$").containsMatchIn(preceding)
+        !Regex("(?:^|[\\s,])(нет|без|не было|не|если)\\s*$").containsMatchIn(preceding)
     }
 }
 

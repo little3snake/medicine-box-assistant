@@ -249,3 +249,59 @@ Tatiana's explicit Russian-now / English-later decision on 9 December 2026.
 - Our correction: its plan redacted only AIza… keys; our key format is AQ. — added, with tests.
 - Agent mistake, self-corrected: it ran the secret check with `python` (Python 2 here), saw the failure and
   reran it with `python3`.
+
+## 13 December 2026 — code-freeze session (Antigravity, backend; author: Angelina Ivleva's session)
+
+**Tool switch.** This session used Antigravity (Google's agentic IDE) for the backend. Earlier backend sessions used
+Claude Code (from the 16 Nov checkpoint) and, before that, claude.ai with an agentic workspace. A web chat is not an
+accepted main tool for the course, so the pre-checkpoint work should be judged on its Claude Code part only.
+
+**Branch integration.** `feature/android` (Android app + answer module) and `main` (backend at the checkpoint, plus
+Claude Code session 01) had diverged. They were merged on a local branch `integration/v1.0`. The only conflict was in
+this file (both sides kept). Nothing was pushed or tagged without the team agreeing.
+
+**Mistake found: documentation said a fix existed, the code did not.** The 16 Nov entry "Mistakes found" says the
+`MANUFACTURER_MISMATCH` rule and its tests were added. `ProductMatcher` had no such rule and no test. Found while
+reading `ProductMatcher` against this file. Implemented now: a manufacturer that was read from the package
+but agrees with the top candidate below 0.6 (legal forms, countries and generic words like «завод», «фарм» are
+ignored) forces `needsClarification`. An unread manufacturer never blocks. The real Analgin entry got
+`manufacturerAliases: ["Borimed"]`, because the packaging prints the Latin brand. 5 new `ProductMatcherTest` cases.
+
+**Hybrid retrieval (BM25 + dense), additive.** `Retriever` fuses BM25 and cosine similarity of Gemini embeddings
+(`gemini-embedding-001`, 768 dims, task types RETRIEVAL_DOCUMENT / RETRIEVAL_QUERY) by Reciprocal Rank Fusion
+(K = 60), so no score scale has to be tuned. A section is returned only if BM25 > 0 or cosine >= `medbox.dense-floor`
+(0.5, an UNTUNED starting value), so abstention stays possible. On any embedding error the retriever falls back to BM25
+for 60 s; the response says which method was used (`method`: `hybrid` | `bm25`) and the eval runner can fail on a
+silent fallback (`--expect-method`). Document vectors are cached on disk keyed by SHA-256(embedder id + text); queries
+are never cached or logged. `gemini-embedding-2` is rejected at startup: it needs text prefixes instead of task types
+and we have not implemented them. NOT YET MEASURED against the live API (no key on the machine that ran this session);
+only BM25 numbers exist (see `eval/RESULTS.md`).
+
+**API contract (PLAN.md §5): additive changes only.** `/retrieve` results gained `method`; `/api/health` gained `mode`,
+`model`, `retrieval`. No field was removed or renamed.
+
+**Free/paid model switch is server-side only.** `MEDBOX_MODE=free|paid`, model ids `GEMINI_MODEL_FREE` (default
+`gemini-3.6-flash`) and `GEMINI_MODEL_PAID` (no default; paid mode refuses to start without it). There is
+deliberately no per-request override, so a client cannot spend the paid budget. A one-line change in Tatiana's
+`GeminiAnswerClient` (it now reads `${gemini.model}`) was needed; Tatiana still has to be told and approve it.
+
+**Data and licensing finding.** The only real leaflet (Анальгин 500 мг, Борисовский ЗМП) was taken from MedElement.
+Its terms allow reading and citing parts of the text with an active link to the source page for personal,
+non-commercial use, and forbid other copying or distribution without the rights holders' consent. Storing the whole
+leaflet in a public repository is therefore questionable. Not resolved: prefer register.ndda.kz as the source, do not
+bulk-scrape, and review before making the repo public. (I did not verify the register's terms against a primary source.)
+
+**Honest state of the data.** The catalogue has 6 variants: 1 real, 5 fictional (`"sample": true`). The proposal
+promised 40+ products and 40 photos; that was not reached. There is 1 real photo. The old 10 + 10 eval cases run
+on SAMPLE placeholder text and prove only that the pipeline runs. The meaningful retrieval cases are in
+`eval/cases_retrieval_real.json` (28 cases, one real leaflet). The ground truth there was drafted by the agent from
+the leaflet text and is marked `"reviewed": false`; a human must review it.
+
+**Language scope vs. the proposal.** The proposal approved by the instructors promised Russian and Kazakh. The
+9 Dec decision narrowed the release to Russian. We have no recorded instructor approval of this change; it is stated
+openly in README and REFLECTION.
+
+**Mistakes made by the agent in this session** (caught by the compiler or tests, not by luck):
+- Assumed the installed Java 21 could compile; it was a JRE ("No compiler is provided"). Used a JDK from an IDE extension.
+- Declared a test fake `final` and then subclassed it.
+- Reused `GeminiVisionClient.redact` from another package while it was package-private.

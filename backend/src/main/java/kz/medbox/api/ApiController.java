@@ -62,6 +62,12 @@ public class ApiController {
         return catalogue.search(q);
     }
 
+    @GetMapping("/product-forms")
+    public Map<String, Object> productForms() {
+        return Map.of("forms", catalogue.all().stream().map(Variant::form)
+                .filter(form -> form != null && !form.isBlank()).distinct().sorted().toList());
+    }
+
     @GetMapping("/products/{id}")
     public Map<String, Object> product(@PathVariable String id) {
         Variant v = catalogue.get(id).orElseThrow(() -> new NoSuchElementException("Unknown product: " + id));

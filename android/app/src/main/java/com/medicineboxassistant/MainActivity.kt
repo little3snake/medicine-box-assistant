@@ -116,6 +116,9 @@ private fun MedicineApp(model: MedicineViewModel) {
             camera.launch(uri)
         }.onFailure { model.reportPhotoFailure() }
     }
+    LaunchedEffect(model.page, model.server, model.demo, permissionRevision) {
+        if (model.page == Page.MANUAL) model.loadProductForms()
+    }
     BackHandler(model.page != Page.HOME || model.busy) { model.back() }
     Scaffold(
         topBar = {
@@ -177,15 +180,18 @@ private fun MedicineApp(model: MedicineViewModel) {
                     }
                     Page.MANUAL -> {
                         item { BackAction(model) }
-                        item { Title("Данные с упаковки", "Заполните по фото или введите название вручную.") }
-                        item { ActionGroup {
+                        item { Title("Данные с упаковки", if (model.manualFromChat) "Заполните по фото или введите название вручную." else "Введите название с упаковки.") }
+                        if (model.manualFromChat) item { ActionGroup {
                             SecondaryAction("Заполнить по фото", ::takePhoto, Icons.Outlined.PhotoCamera)
                             TextButton(onClick = { gallery.launch("image/*") }) { Text("Выбрать фото из галереи") }
                         } }
                         item { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Field("Название лекарства", model.fields.name) { model.editFields(model.fields.copy(name = it)) }
-                            Field("Дозировка на упаковке", model.fields.strength) { model.editFields(model.fields.copy(strength = it)) }
-                            Field("Форма выпуска", model.fields.form) { model.editFields(model.fields.copy(form = it)) }
+                            StrengthField(model.fields.strength) { model.editFields(model.fields.copy(strength = it)) }
+                            ChoiceField(model.fields.form.ifBlank { "Выбрать форму выпуска" },
+                                (listOf("Не указано") + model.productForms + listOf(model.fields.form).filter { it.isNotBlank() }).distinct()) {
+                                model.editFields(model.fields.copy(form = if (it == "Не указано") "" else it))
+                            }
                             Field("Производитель", model.fields.manufacturer) { model.editFields(model.fields.copy(manufacturer = it)) }
                         } }
                         item { PrimaryAction("Найти лекарство", model::searchFields, Icons.Outlined.Search, model.fields.name.isNotBlank()) }
@@ -457,6 +463,42 @@ private fun MedicineApp(model: MedicineViewModel) {
         Text(text, Modifier.weight(1f), fontSize = 17.sp); icon?.let { Spacer(Modifier.width(10.dp)); Icon(it, null) }
     }
 }
+@Composable private fun ChoiceField(label: String, options: List<String>, onSelect: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(label, Modifier.weight(1f), fontSize = 16.sp)
+            Icon(Icons.Outlined.ExpandMore, null)
+        }
+        DropdownMenu(expanded, { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(text = { Text(option) }, onClick = { expanded = false; onSelect(option) })
+            }
+        }
+    }
+}
+
+@Composable private fun StrengthField(value: String, onChange: (String) -> Unit) {
+    val units = listOf("мг", "мкг", "г", "мл", "%", "МЕ", "мг/мл", "мг/5 мл")
+    val suffix = units.firstOrNull { value.endsWith(" " + it, ignoreCase = true) }
+    var preferred by rememberSaveable { mutableStateOf("мг") }
+    val unit = suffix ?: preferred
+    val amount = if (suffix == null) value else value.dropLast(suffix.length + 1)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+        Box(Modifier.weight(1f)) {
+            Field("Дозировка", amount) { input ->
+                onChange(if (input.isBlank() || input.any { it.isLetter() }) input else "$input $unit")
+            }
+        }
+        Box(Modifier.widthIn(min = 88.dp, max = 125.dp)) {
+            ChoiceField(unit, units) { selected ->
+                preferred = selected
+                if (amount.isNotBlank() && amount.none { it.isLetter() }) onChange("$amount $selected")
+            }
+        }
+    }
+}
+
 @Composable private fun Field(label: String, text: String, onChange: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium)
@@ -635,6 +677,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                     val active = page == when (model.page) {
                         Page.CABINET -> Page.CABINET
                         Page.CHAT, Page.LEAFLET -> Page.CHAT
+                        Page.MANUAL, Page.CANDIDATES, Page.CONFIRM, Page.ERROR -> if (model.manualFromChat) Page.CHAT else Page.HOME
                         else -> Page.HOME
                     }
                     TextButton(onClick = { model.navigate(page) }, enabled = !model.busy,

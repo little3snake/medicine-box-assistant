@@ -49,6 +49,20 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     var canRetry by mutableStateOf(false); private set
 
     fun toggleText() { large = !large; preferences.edit().putBoolean("large", large).apply() }
+    var productForms by mutableStateOf(listOf("таблетки", "таблетки, покрытые пленочной оболочкой", "суспензия для приема внутрь")); private set
+
+    suspend fun loadProductForms() {
+        if (demo || LocalServerAccess.missing(getApplication(), server)) return
+        try {
+            productForms = MedboxApi(server).productForms()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep cached choices when the catalogue cannot be reached.
+        }
+    }
+
+    val manualFromChat get() = manualReturnPage == Page.CHAT
     private var manualReturnPage = Page.HOME
     fun navigate(next: Page) {
         if (busy) return
@@ -102,7 +116,7 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     private fun fail(title: String, text: String, previous: Page) { errorTitle = title; error = text; returnPage = previous; page = Page.ERROR }
     fun retryRequest() { if (!busy) { page = returnPage; retry?.invoke() } }
 
-    fun identifyPhoto(uri: Uri) = identifyPhoto(uri, page == Page.MANUAL || (page == Page.ERROR && returnPage == Page.MANUAL))
+    fun identifyPhoto(uri: Uri) = identifyPhoto(uri, manualFromChat && (page == Page.MANUAL || (page == Page.ERROR && returnPage == Page.MANUAL)))
 
     private fun identifyPhoto(uri: Uri, fillForm: Boolean) {
         if (busy) return

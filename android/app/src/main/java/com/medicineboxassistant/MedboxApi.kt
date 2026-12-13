@@ -56,6 +56,11 @@ class MedboxApi(private val baseUrl: String) {
         })
     }
 
+    suspend fun productForms(): List<String> = withContext(Dispatchers.IO) {
+        val forms = request("/api/product-forms").getJSONArray("forms")
+        (0 until forms.length()).map { forms.getString(it) }
+    }
+
     suspend fun health(): Boolean = withContext(Dispatchers.IO) {
         request("/api/health").optString("status") == "ok"
     }

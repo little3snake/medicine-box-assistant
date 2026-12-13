@@ -28,7 +28,7 @@ public final class GeminiAnswerClient implements AnswerGateway {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     public GeminiAnswerClient(@Value("${GEMINI_API_KEY:}") String apiKey,
-                              @Value("${GEMINI_MODEL:gemini-3.6-flash}") String model,
+                              @Value("${gemini.model}") String model,
                               @Value("${GEMINI_TIMEOUT_SECONDS:150}") int timeoutSeconds, ObjectMapper mapper) {
         this.apiKey = apiKey;
         this.model = model;

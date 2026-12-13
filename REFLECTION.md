@@ -2,7 +2,7 @@
 
 > **DRAFT, not final.** Sections 4-7 for Angelina were drafted by the coding agent *from Angelina's answers to three
 > questions and from the session facts*; she must read every sentence, change what is not true, and delete this note.
-> Lines marked **[FILL IN]** are things the agent cannot know. Tatiana's parts are still hers to write. These
+> The fill-in lines were completed from Angelina's answers. Tatiana's parts are still hers to write. These
 > sections are examined personally at the defense.
 
 ## 1. What the product is and what state it is in (facts)
@@ -45,9 +45,9 @@ What the proposal promised and we did **not** deliver:
 - This session (13 Dec) I used **Antigravity on a free tier**, with Claude Sonnet 5.5 as the model it selected.
 - The product itself calls the **Gemini Developer API free tier** (no paid model id was configured; paid mode exists
   in code but was never used or tested against the live API).
-- `agent-logs/01-gemini-reliability.txt` is listed under my name and used Claude Code. **[FILL IN: who ran it, and on
-  which plan? Claude Code has no free plan, so say how it was paid for.]**
-- **[FILL IN: why free? e.g. cost, limits you hit, whether the daily limit ran out.]**
+- `agent-logs/01-gemini-reliability.txt` is listed under my name. I ran that Claude Code session myself, on a **paid
+  plan** that I (or my family) paid for.
+- Why I used a free tier this time: the course says a paid tool is not required, so I did not pay for the final session.
 
 ## 5. My own experience with the agent (Angelina)
 
@@ -62,8 +62,8 @@ What I did myself, and what I did not:
   Gemini free tier; keep the repo-local git identity and leave the global one alone; keep the MedElement leaflet for now
   and disclose the licence problem; push the new branch only and tag `v1.0` after Tatiana agrees; push myself instead of
   giving the agent a token that worked; use openly licensed web photos because I had no more photos of my own.
-- **[FILL IN, one concrete example in your own words: something the agent proposed that you accepted, rejected or
-  changed, and why.]**
+- One agent suggestion I accepted: hybrid retrieval. The agent proposed it in its plan and I approved it. I kept the
+  BM25 fallback, so the app still works without an API key and the response says which method was used.
 
 ## 6. What I would do differently (Angelina; confirm or delete each line)
 
@@ -83,4 +83,4 @@ The clearest case in this repo: DECISIONS.md said `MANUFACTURER_MISMATCH` and it
 the code was read against the document two days before the freeze. Tests and the compiler caught the smaller mistakes
 (a JRE used instead of a JDK, a class declared `final` and then subclassed). So I trust the agent with boilerplate and
 tests, and I do not trust a sentence of the form "done" without a test that fails when the thing is missing.
-**[FILL IN: one or two sentences about where it saved you time, and where it cost you time.]**
+Where it saved me time: writing code and tests that I would have written slowly myself.

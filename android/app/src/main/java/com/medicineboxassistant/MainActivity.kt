@@ -92,7 +92,6 @@ private fun MedicineApp(model: MedicineViewModel) {
     var showPackage by remember { mutableStateOf(false) }
     var editingPackage by remember { mutableStateOf<SavedMedicine?>(null) }
     var addPlace by remember { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
     var allPlaces by rememberSaveable { mutableStateOf(false) }
     var generalQuestion by rememberSaveable { mutableStateOf("") }
     var generalQuestions by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -288,21 +287,21 @@ private fun MedicineApp(model: MedicineViewModel) {
                                 }, allPlaces = allPlaces, onAllPlaces = { allPlaces = true },
                                     onAddPlace = { addPlace = true }, compact = true)
                                 }
-                                if (model.cabinetResults("", true).isNotEmpty()) Field("Найти лекарство", query) { query = it }
+
                             }
                         }
-                        val results = model.cabinetResults(query, allPlaces)
+                        val results = model.cabinetResults("", allPlaces)
                         if (results.isEmpty()) item {
-                            Text(if (query.isBlank()) "Здесь пока нет упаковок" else "По этому запросу ничего не найдено")
+                            Text("Здесь пока нет упаковок")
                         }
                         item { PrimaryAction("Добавить лекарство", model::beginNew) }
                         results.forEach { item -> item(key = item.entryId) {
                             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
                                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(item.product.label, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                                    Label(if (item.demo) "Демозапись" else "Сохранённая упаковка")
+                                    if (item.demo || item.product.sample) Label("Учебная упаковка")
                                     SecondaryAction("Открыть упаковку", { model.openSaved(item) })
-                                    if (allPlaces || query.isNotBlank()) Label(item.place)
+                                    if (allPlaces) Label(item.place)
                                     Label(item.expiry?.let { "Годен до: ${formatExpiry(it)}" } ?: "Срок годности не указан")
                                     TextButton(onClick = { editingPackage = item; showPackage = true }) { Text("Изменить место или срок") }
                                     TextButton(onClick = { deleteItem = item }) { Text("Удалить из аптечки") }
@@ -316,8 +315,12 @@ private fun MedicineApp(model: MedicineViewModel) {
                         model.product?.let { item { SelectedProduct(it) } }
                         item { ActionGroup {
                             if (model.canRetry) PrimaryAction("Повторить", model::retryRequest, Icons.Outlined.Refresh)
-                            SecondaryAction("Ввести данные вручную", { model.navigate(Page.MANUAL) })
-                            SecondaryAction("Выбрать другое фото", { gallery.launch("image/*") })
+                            if (model.confirmed) {
+                                SecondaryAction("Открыть инструкцию", model::openLeaflet)
+                            } else {
+                                SecondaryAction("Ввести данные вручную", { model.navigate(Page.MANUAL) })
+                                SecondaryAction("Выбрать другое фото", { gallery.launch("image/*") })
+                            }
                             TextButton(onClick = { model.navigate(Page.SETTINGS) }) { Text("Настройки подключения") }
                         } }
                     }
@@ -330,25 +333,13 @@ private fun MedicineApp(model: MedicineViewModel) {
         }
     }
     if (pickSaved) {
-        val saved = model.cabinetResults("", true)
-        AlertDialog(
-            onDismissRequest = { pickSaved = false },
-            title = { Text("Выбрать из аптечки") },
-            text = {
-                Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-                    if (saved.isEmpty()) Text("В аптечках пока нет упаковок.")
-                    saved.forEach { item ->
-                        TextButton(onClick = { pickSaved = false; model.openSaved(item) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(item.product.label, fontSize = 16.sp)
-                                Label(item.place)
-                            }
-                        }
-                    }
-                }
+        SavedPackagePicker(
+            items = model.cabinetResults("", true),
+            onDismiss = { pickSaved = false },
+            onSelect = { item ->
+                pickSaved = false
+                model.attachSavedToChat(item)
             },
-            confirmButton = { TextButton(onClick = { pickSaved = false }) { Text("Закрыть") } },
         )
     }
     if (showPackage) {
@@ -509,10 +500,37 @@ private val expiryMask = androidx.compose.ui.text.input.VisualTransformation { i
         Text(text, Modifier.weight(1f), fontSize = 17.sp); icon?.let { Spacer(Modifier.width(10.dp)); Icon(it, null) }
     }
 }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun SavedPackagePicker(
+    items: List<SavedMedicine>,
+    onDismiss: () -> Unit,
+    onSelect: (SavedMedicine) -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 16.dp)) {
+            Text("Выбрать упаковку", style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(12.dp))
+            if (items.isEmpty()) Text("В аптечках пока нет упаковок.")
+            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                items.forEach { item ->
+                    TextButton(onClick = { onSelect(item) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text("${item.product.name} ${item.product.strength}", fontSize = 17.sp)
+                            Label(listOfNotNull(item.place, item.expiry?.let { "до ${formatExpiry(it)}" }).joinToString(", "))
+                        }
+                    }
+                    HorizontalDivider()
+                }
+            }
+            TextButton(onClick = onDismiss) { Text("Закрыть") }
+        }
+    }
+}
+
 private fun formLabel(value: String): String = when (value) {
-    "таблетки, покрытые пленочной оболочкой" -> "Таблетки · в оболочке"
+    "таблетки, покрытые пленочной оболочкой" -> "Таблетки (в оболочке)"
     "таблетки" -> "Таблетки"
-    "суспензия для приема внутрь" -> "Суспензия · внутрь"
+    "суспензия для приема внутрь" -> "Суспензия (для приёма внутрь)"
     else -> value
 }
 
@@ -537,16 +555,18 @@ private fun formLabel(value: String): String = when (value) {
     var preferred by rememberSaveable { mutableStateOf("мг") }
     val unit = suffix ?: preferred
     val amount = if (suffix == null) value else value.dropLast(suffix.length + 1)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-        Box(Modifier.weight(1f)) {
-            Field("Дозировка", amount) { input ->
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text("Дозировка", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(amount, { input ->
                 onChange(if (input.isBlank() || input.any { it.isLetter() }) input else "$input $unit")
-            }
-        }
-        Box(Modifier.widthIn(min = 88.dp, max = 125.dp)) {
-            ChoiceField(unit, units) { selected ->
-                preferred = selected
-                if (amount.isNotBlank() && amount.none { it.isLetter() }) onChange("$amount $selected")
+            }, modifier = Modifier.weight(1f).heightIn(min = 56.dp).semantics { contentDescription = "Дозировка" },
+                singleLine = true, colors = inputColors(), shape = RoundedCornerShape(12.dp))
+            Box(Modifier.widthIn(min = 88.dp, max = 125.dp)) {
+                ChoiceField(unit, units) { selected ->
+                    preferred = selected
+                    if (amount.isNotBlank() && amount.none { it.isLetter() }) onChange("$amount $selected")
+                }
             }
         }
     }

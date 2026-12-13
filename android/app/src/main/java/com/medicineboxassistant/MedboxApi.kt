@@ -12,7 +12,7 @@ import java.util.UUID
 data class PackageFields(val name: String = "", val strength: String = "", val form: String = "", val manufacturer: String = "") {
     fun json() = JSONObject().put("name", name).put("strength", strength).put("form", form).put("manufacturer", manufacturer)
 }
-data class ProductCandidate(val variantId: String, val label: String)
+data class ProductCandidate(val variantId: String, val label: String, val exactStrength: Boolean = false)
 data class Identification(val fields: PackageFields, val candidates: List<ProductCandidate>, val clarify: Boolean)
 data class Evidence(val passageId: String, val section: String, val text: String, val sourceUrl: String)
 data class MedicineAnswer(val status: String, val answer: String, val quotes: List<Evidence>)
@@ -146,7 +146,7 @@ class MedboxApi(private val baseUrl: String) {
         return Identification(PackageFields(value("name"), value("strength"), value("form"), value("manufacturer")),
             (0 until candidates.length()).map {
                 val candidate = candidates.getJSONObject(it)
-                ProductCandidate(candidate.getString("variantId"), candidate.getString("label"))
+                ProductCandidate(candidate.getString("variantId"), candidate.getString("label"), candidate.optJSONObject("breakdown")?.optDouble("strength") == 1.0)
             }, result.getBoolean("needsClarification"))
     }
 }

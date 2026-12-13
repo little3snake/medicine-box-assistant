@@ -166,7 +166,10 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
         if (fields.name.isBlank() || busy) return
         invalidateConfirmation()
         perform("Ищем варианты в каталоге…", { searchFields() }) {
-            acceptIdentification(if (demo) demoIdentification(fields) else MedboxApi(server).identifyFields(fields))
+            val result = if (demo) demoIdentification(fields) else MedboxApi(server).identifyFields(fields)
+            val exactStrength = result.candidates.filter { it.exactStrength }
+            acceptIdentification(if (fields.strength.isNotBlank() && exactStrength.isNotEmpty())
+                result.copy(candidates = exactStrength) else result)
         }
     }
     private suspend fun acceptIdentification(result: Identification) {
@@ -231,6 +234,8 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
         if (place !in places) return
         if (existing == null) {
             val current = product?.takeIf { confirmed } ?: return
+            if (saved.any { it.product.id == current.id && it.place == place && it.expiry == expiry?.toString() &&
+                    it.server == server && it.demo == demo }) return
             saved = listOf(SavedMedicine(current, server, demo, UUID.randomUUID().toString(), place, expiry?.toString())) + saved
         } else {
             saved = saved.map { if (it.entryId == existing.entryId) it.copy(place = place, expiry = expiry?.toString()) else it }
@@ -244,7 +249,17 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
             it.server == server && it.demo == demo &&
                 (allPlaces || term.isNotEmpty() || it.place == selectedPlace) &&
                 it.product.label.contains(term, ignoreCase = true)
-        }.sortedBy { it.place != selectedPlace }
+        }.distinctBy { Triple(it.product.id, it.place, it.expiry) }.sortedBy { it.place != selectedPlace }
+    }
+
+    fun attachSavedToChat(item: SavedMedicine) {
+        if (busy || item.server != server || item.demo != demo) return
+        invalidateConfirmation()
+        photo = null
+        identification = null
+        product = item.product
+        fields = PackageFields(item.product.name, item.product.strength, item.product.form, item.product.manufacturer)
+        confirm()
     }
 
     fun removeSaved(item: SavedMedicine) { saved = saved.filterNot { it.entryId == item.entryId }; persistSaved() }

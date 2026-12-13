@@ -334,7 +334,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item { ActionGroup {
                                 if (product.sample && !model.demo) Label("Учебная запись. Для проверки ответа выберите лекарство с официальной инструкцией.")
                                 else {
-                                    if (!model.demo) LeafletOverview(model.server, product, model::openLeaflet)
+                                    if (!model.demo) LeafletOverview(model.server, product)
                                     SecondaryAction("Открыть полную инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
                                 }
                             } }
@@ -949,7 +949,7 @@ private fun formLabel(value: String): String = when (value) {
         HorizontalDivider()
     }
 }
-@Composable private fun LeafletOverview(server: String, product: MedicineProduct, onSection: (String) -> Unit) {
+@Composable private fun LeafletOverview(server: String, product: MedicineProduct) {
     val productId = product.id
     var leaflet by remember(server, productId) { mutableStateOf<MedicineLeaflet?>(null) }
     var failed by remember(server, productId) { mutableStateOf(false) }
@@ -990,35 +990,31 @@ private fun formLabel(value: String): String = when (value) {
                 PrimaryAction("Показать сведения", { showSummary = true },
                     enabled = ageGroup.isNotBlank() && pregnancy.isNotBlank())
             } else {
-                val restrictions = section("Противопоказания")
-                val maternity = section("Беременность и лактация")
-                val indications = section("Показания к применению")
-                val dosing = section("Способ применения и дозы")
-                if (pregnancy in listOf("Беременность", "Грудное вскармливание")) {
-                    Text("Сначала стоит проверить ограничения при беременности и грудном вскармливании.")
-                    maternity?.let {
-                        Text("«${it.text.trim()}»", style = MaterialTheme.typography.bodyLarge)
-                    } ?: Label("Отдельного раздела об этом в доступной инструкции нет.")
-                }
-                if (ageGroup == "Ребёнок") {
-                    val ageRestrictions = restrictions?.text.orEmpty().lineSequence()
-                        .map(String::trim)
-                        .filter { it.contains("дет", ignoreCase = true) }
-                        .toList()
-                    if (ageRestrictions.isNotEmpty()) {
-                        Text("Для детей в противопоказаниях указано: «${ageRestrictions.joinToString("\n")}».")
-                    } else {
-                        Text("Возрастные ограничения для ребёнка стоит уточнить у врача или фармацевта.")
+                val restrictions = section("Противопоказания")?.text.orEmpty()
+                val indications = section("Показания к применению")?.text.orEmpty()
+                val summary = buildList {
+                    if (productId == "analgin-500-tab-bzmp") {
+                        val warnings = listOfNotNull(
+                            "По инструкции к этой упаковке Анальгин противопоказан при беременности и грудном вскармливании."
+                                .takeIf { restrictions.contains("беременность и период лактации", ignoreCase = true) },
+                            "По инструкции этот препарат нельзя применять у детей младше 15 лет."
+                                .takeIf { restrictions.contains("детский возраст до 15 лет", ignoreCase = true) },
+                        )
+                        val warningsFirst = ageGroup == "Ребёнок" ||
+                            pregnancy == "Беременность" || pregnancy == "Грудное вскармливание"
+                        if (warningsFirst) addAll(warnings)
+                        if (indications.contains("головная, зубная боль", ignoreCase = true)) {
+                            add("Головная и зубная боль указаны среди показаний для этой упаковки.")
+                        }
+                        if (!warningsFirst) addAll(warnings)
                     }
                 }
-                indications?.text?.lineSequence()?.firstOrNull { it.isNotBlank() }?.let {
-                    Text("Среди показаний в инструкции указано: «${it.trim()}».", style = MaterialTheme.typography.bodyLarge)
-                }
-                dosing?.let { TextButton(onClick = { onSection(it.id) }) { Text("Как принимают по инструкции") } }
-                restrictions?.let { TextButton(onClick = { onSection(it.id) }) { Text("Проверить противопоказания") } }
-                section("Лекарственные взаимодействия")?.let {
-                    TextButton(onClick = { onSection(it.id) }) { Text("Проверить совместимость") }
-                }
+                Text(
+                    summary.joinToString("\n\n").ifEmpty {
+                        "Для этой упаковки краткая сводка пока недоступна. Можно открыть инструкцию или задать вопрос о конкретном разделе."
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                )
                 Label("Это справка по инструкции. Подходит ли вам препарат, уточните у врача или фармацевта.")
                 TextButton(onClick = { showSummary = false }) { Text("Изменить ответы") }
             }

@@ -287,8 +287,12 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item { ProductDetails(product) }
                             if (product.sample) item { Label("Учебный образец. Медицинские ответы по нему недоступны.") }
                             item { ActionGroup {
-                                PrimaryAction("Всё совпадает, продолжить", model::confirm, Icons.Outlined.Check)
-                                if (!model.manualFromChat) SecondaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
+                                if (model.addingToCabinet) {
+                                    PrimaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
+                                } else {
+                                    PrimaryAction("Всё совпадает, продолжить", model::confirm, Icons.Outlined.Check)
+                                    if (!model.manualFromChat) SecondaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
+                                }
                                 SecondaryAction("Исправить данные", { model.navigate(Page.MANUAL) })
                                 TextButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать другое фото") }
                             } }
@@ -388,7 +392,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                         if (results.isEmpty()) item {
                             Text("Здесь пока нет упаковок")
                         }
-                        item { PrimaryAction("Добавить лекарство", model::beginNew) }
+                        item { PrimaryAction("Добавить лекарство", model::startCabinetAdd) }
                         results.forEach { item -> item(key = item.entryId) {
                             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface) {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
@@ -1138,8 +1142,11 @@ private fun formLabel(value: String): String = when (value) {
                     val active = page == when (model.page) {
                         Page.CABINET -> Page.CABINET
                         Page.CHAT, Page.LEAFLET -> Page.CHAT
-                        Page.MANUAL, Page.CANDIDATES, Page.CONFIRM, Page.ERROR -> if (model.manualFromChat) Page.CHAT else Page.HOME
-                        else -> Page.HOME
+                        else -> when {
+                            model.addingToCabinet -> Page.CABINET
+                            model.manualFromChat && model.page != Page.HOME -> Page.CHAT
+                            else -> Page.HOME
+                        }
                     }
                     TextButton(onClick = { model.navigate(page) }, enabled = !model.busy,
                         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),

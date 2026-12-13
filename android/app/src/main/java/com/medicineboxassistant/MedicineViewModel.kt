@@ -63,10 +63,12 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     }
 
     val manualFromChat get() = manualReturnPage == Page.CHAT
-    private var manualReturnPage = Page.HOME
+    val addingToCabinet get() = manualReturnPage == Page.CABINET
+    private var manualReturnPage by mutableStateOf(Page.HOME)
     fun navigate(next: Page) {
         if (busy) return
-        if (next == Page.MANUAL && page in setOf(Page.HOME, Page.CHAT)) manualReturnPage = page
+        if (next == Page.HOME && page != Page.SETTINGS) manualReturnPage = Page.HOME
+        if (next == Page.MANUAL && page == Page.CHAT) manualReturnPage = Page.CHAT
         page = next
     }
     fun back() {
@@ -76,7 +78,8 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
             Page.ERROR -> returnPage
             Page.CHAT -> Page.HOME
             Page.MANUAL -> manualReturnPage
-            Page.CONFIRM -> if ((identification?.candidates?.size ?: 0) > 1) Page.CANDIDATES else Page.HOME
+            Page.CONFIRM -> if ((identification?.candidates?.size ?: 0) > 1) Page.CANDIDATES else manualReturnPage
+            Page.HOME, Page.CANDIDATES -> manualReturnPage
             else -> Page.HOME
         }
     }
@@ -93,7 +96,17 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
         page = Page.MANUAL
     }
 
-    fun beginNew() { invalidateConfirmation(); identification = null; fields = PackageFields(); photo = null; page = Page.HOME }
+    fun beginNew() {
+        invalidateConfirmation(); identification = null; fields = PackageFields(); photo = null
+        manualReturnPage = Page.HOME
+        page = Page.HOME
+    }
+
+    fun startCabinetAdd() {
+        if (busy) return
+        beginNew()
+        manualReturnPage = Page.CABINET
+    }
     fun reportPhotoFailure() { retry = null; canRetry = false; fail("Не удалось открыть фото", "Выберите другое фото или введите название вручную.", page) }
 
     private fun perform(label: String, retryAction: () -> Unit, requiresNetwork: Boolean = !demo, action: suspend () -> Unit) {
@@ -189,7 +202,7 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
         product = if (demo) demoProduct else MedboxApi(server).product(candidate.variantId)
         page = Page.CONFIRM
     }
-    fun confirm() { if (!busy && product != null) { confirmed = true; page = Page.CHAT } }
+    fun confirm() { if (!busy && product != null && !addingToCabinet) { confirmed = true; page = Page.CHAT } }
     fun ask(text: String = question) {
         val current = product ?: return
         val trimmed = text.trim()
@@ -260,6 +273,7 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
 
     fun attachSavedToChat(item: SavedMedicine) {
         if (busy || item.server != server || item.demo != demo) return
+        manualReturnPage = Page.CHAT
         invalidateConfirmation()
         photo = null
         identification = null

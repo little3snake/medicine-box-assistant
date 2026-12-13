@@ -18,12 +18,12 @@ class MedicineFlowTest {
     }
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun findDemo() {
+    private fun findDemo(confirmationAction: String = "Всё совпадает, продолжить") {
         compose.onNodeWithText("Найти по названию").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Название лекарства").performTextInput("Учебная упаковка")
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Найти лекарство", substring = false))
         compose.onNodeWithText("Найти лекарство").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Всё совпадает, продолжить").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5000) { compose.onAllNodesWithText(confirmationAction).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Отправить вопрос").assertDoesNotExist()
     }
 
@@ -36,10 +36,14 @@ class MedicineFlowTest {
     }
 
     @Test fun cabinetSurvivesActivityRecreationAndOpensDetails() {
-        findDemo()
+        compose.onNodeWithText("Аптечка").performClick()
+        compose.onNodeWithText("Добавить лекарство").performClick()
+        findDemo(confirmationAction = "Сохранить в аптечку")
+        compose.onNodeWithText("Всё совпадает, продолжить").assertDoesNotExist()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Сохранить в аптечку"))
         compose.onNodeWithText("Сохранить в аптечку").performClick()
         compose.onNodeWithText("Сохранить", substring = false).performClick()
+        compose.onNodeWithText("Моя аптечка").assertExists()
         compose.activityRule.scenario.recreate()
         compose.onNodeWithText("Аптечка").performClick()
         compose.onNodeWithText("Срок не указан", substring = true).assertExists()

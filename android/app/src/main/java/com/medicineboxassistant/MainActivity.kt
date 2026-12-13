@@ -550,11 +550,10 @@ internal fun symptomClarification(question: String): String {
 
 internal fun hasUrgentSymptom(question: String): Boolean {
     val text = question.lowercase().replace('ё', 'е')
+    if (hasReportedMouthOrThroatBleeding(text)) return true
     return Regex(
         "внезапно (возникла |началась )?(очень |резко )?сильная (головная боль|боль в животе)" +
             "|рвота с кровью|рвет кровью|отек(ли)? (губ|язык|горл)" +
-            "|(?:идет |пошла |течет )?кровь из (?:горла|о рта)" +
-            "|(?:из горла|изо рта) (?:идет|пошла|течет) кровь" +
             "|не могу дышать|задыхаюсь|боль в груди.{0,30}(и одышка|с одышкой|и холодный пот)" +
             "|болит грудь.{0,30}(и трудно дышать|и одышка)" +
             "|голов[ауы].{0,30}(резко|внезапно).{0,20}(сильн|очень болит)" +
@@ -566,6 +565,20 @@ internal fun hasUrgentSymptom(question: String): Boolean {
     ).findAll(text).any { match ->
         val preceding = text.substring((match.range.first - 24).coerceAtLeast(0), match.range.first)
         !Regex("(?:^|[\\s,])(нет|без|не было|не|если)\\s*$").containsMatchIn(preceding)
+    }
+}
+
+private fun hasReportedMouthOrThroatBleeding(text: String): Boolean {
+    val bleeding = Regex("(?U)\\b(?:кровь|крови|кровью|кровоточ\\w*|кровотечен\\w*)\\b")
+    val location = Regex("(?U)\\b(?:горл\\w*|рот|рта|рту|полост\\w* рта)\\b")
+    val negation = Regex("(?U)\\b(?:нет|без|если|не)\\b")
+    return text.split(Regex("[.!?;\\n]|(?U)\\b(?:но|однако|зато)\\b")).any { clause ->
+        location.containsMatchIn(clause) && bleeding.findAll(clause).any { sign ->
+            val before = clause.substring(0, sign.range.first)
+            val after = clause.substring(sign.range.last + 1).trimStart()
+            !negation.containsMatchIn(before) &&
+                !Regex("(?U)^(?:(?:из\\s+горл\\w*|изо?\\s+рта)\\s+)?(?:нет|не идет|не течет)\\b").containsMatchIn(after)
+        }
     }
 }
 

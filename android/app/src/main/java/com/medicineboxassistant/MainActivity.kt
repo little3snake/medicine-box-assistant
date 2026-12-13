@@ -374,7 +374,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Моя аптечка", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                                    ScreenHeading("Моя аптечка", Modifier.weight(1f))
                                     PlacePicker(model.places, model.selectedPlace, onSelect = {
                                     model.selectPlace(it)
                                     allPlaces = false
@@ -715,9 +715,12 @@ private val expiryMask = androidx.compose.ui.text.input.VisualTransformation { i
 
 @Composable private fun Title(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, Modifier.semantics { heading() }, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.SemiBold)
+        ScreenHeading(title)
         if (subtitle.isNotBlank()) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 17.sp)
     }
+}
+@Composable private fun ScreenHeading(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier.semantics { heading() }, fontSize = 29.sp, lineHeight = 35.sp, fontWeight = FontWeight.SemiBold)
 }
 @Composable private fun Label(text: String) { Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
 @Composable private fun BackAction(model: MedicineViewModel, label: String = "На главную") {

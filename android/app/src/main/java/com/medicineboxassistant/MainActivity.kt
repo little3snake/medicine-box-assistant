@@ -24,6 +24,8 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -92,6 +94,9 @@ private fun MedicineApp(model: MedicineViewModel) {
     var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
     val packageDetails = model.saved.firstOrNull { it.entryId == detailsId }.takeIf { model.page == Page.CABINET }
     var pickSaved by rememberSaveable { mutableStateOf(false) }
+    var pickReachablePlaces by rememberSaveable { mutableStateOf(false) }
+    var reachablePlaces by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    val availablePlaces = reachablePlaces?.filter { it in model.places } ?: listOf(model.selectedPlace)
     var showPackage by remember { mutableStateOf(false) }
     var editingPackage by remember { mutableStateOf<SavedMedicine?>(null) }
     var addPlace by remember { mutableStateOf(false) }
@@ -250,6 +255,8 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Title("Чат", "Выберите лекарство для вопроса по инструкции или напишите свой вопрос ниже.")
+                                    SecondaryAction("Доступные аптечки", { pickReachablePlaces = true })
+                                    Label(availablePlaces.joinToString(", ").ifEmpty { "Аптечки не выбраны" })
                                     PrimaryAction("Выбрать из аптечки", { pickSaved = true }, Icons.Outlined.Inventory2)
                                     SecondaryAction("Найти лекарство", model::startChatSearch, Icons.Outlined.Search)
                                 }
@@ -366,9 +373,43 @@ private fun MedicineApp(model: MedicineViewModel) {
             confirmButton = { TextButton(onClick = { pickPhotoSource = false }) { Text("Отмена") } },
         )
     }
+    if (pickReachablePlaces) {
+        var selected by rememberSaveable { mutableStateOf(ArrayList(availablePlaces)) }
+        AlertDialog(
+            onDismissRequest = { pickReachablePlaces = false },
+            title = { Text("До каких аптечек вы можете сейчас дойти?") },
+            text = {
+                Column {
+                    Text("Отметьте все доступные места.")
+                    Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                        model.places.forEach { place ->
+                            val checked = place in selected
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .toggleable(checked, role = Role.Checkbox) { enabled ->
+                                        selected = ArrayList(if (enabled) selected + place else selected - place)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = null)
+                                Text(place)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                reachablePlaces = selected
+                pickReachablePlaces = false
+            }) { Text("Готово") } },
+            dismissButton = { TextButton(onClick = { pickReachablePlaces = false }) { Text("Отмена") } },
+        )
+    }
     if (pickSaved) {
         SavedPackagePicker(
-            items = model.cabinetResults("", true),
+            items = model.cabinetResults("", true).filter { it.place in availablePlaces },
             onDismiss = { pickSaved = false },
             onSelect = { item ->
                 pickSaved = false
@@ -598,7 +639,7 @@ private val expiryMask = androidx.compose.ui.text.input.VisualTransformation { i
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 16.dp)) {
             Text("Выбрать лекарство", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
-            if (items.isEmpty()) Text("В аптечках пока нет упаковок.")
+            if (items.isEmpty()) Text("В выбранных аптечках нет лекарств.")
             Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                 items.forEach { item ->
                     TextButton(onClick = { onSelect(item) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {

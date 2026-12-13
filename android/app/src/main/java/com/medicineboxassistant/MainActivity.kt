@@ -107,11 +107,14 @@ private fun MedicineApp(model: MedicineViewModel) {
     var generalAnswers by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var clarification by rememberSaveable { mutableStateOf("") }
     var clarificationInput by rememberSaveable { mutableStateOf("") }
+    var generalContext by rememberSaveable { mutableStateOf("") }
+    var attachedContext by rememberSaveable { mutableStateOf("") }
     fun sendGeneral(text: String, followUp: Boolean = false) {
         val question = text.trim()
         if (question.isEmpty()) return
         val previousQuestion = generalQuestions.lastOrNull().orEmpty()
         val context = if (followUp) "$previousQuestion. $question" else question
+        generalContext = context
         val inventory = model.cabinetResults("", true)
             .filter { it.place in availablePlaces && !it.demo && !it.product.sample }
             .groupBy { it.place }
@@ -299,7 +302,10 @@ private fun MedicineApp(model: MedicineViewModel) {
                                         pickFromAvailablePlaces = false
                                         pickSaved = true
                                     }, Icons.Outlined.Inventory2)
-                                    SecondaryAction("Найти лекарство", model::startChatSearch, Icons.Outlined.Search)
+                                    SecondaryAction("Найти лекарство", {
+                                        attachedContext = ""
+                                        model.startChatSearch()
+                                    }, Icons.Outlined.Search)
                                 }
                             }
                             generalQuestions.forEachIndexed { index, question ->
@@ -327,14 +333,19 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item {
                                 Column {
                                     SelectedProduct(product)
-                                    TextButton(onClick = model::detachPackage) { Text("Сменить лекарство") }
+                                    TextButton(onClick = {
+                                        attachedContext = ""
+                                        model.detachPackage()
+                                    }) { Text("Сменить лекарство") }
 
                                 }
                             }
                             item { ActionGroup {
                                 if (product.sample && !model.demo) Label("Учебная запись. Для проверки ответа выберите лекарство с официальной инструкцией.")
                                 else {
-                                    if (!model.demo) LeafletOverview(model.server, product)
+                                    if (!model.demo) LeafletOverview(
+                                        model.server, product, attachedContext, model::openLeaflet,
+                                    )
                                     SecondaryAction("Открыть полную инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
                                 }
                             } }
@@ -472,6 +483,7 @@ private fun MedicineApp(model: MedicineViewModel) {
             onDismiss = { pickSaved = false },
             onSelect = { item ->
                 pickSaved = false
+                attachedContext = if (pickFromAvailablePlaces) generalContext else ""
                 model.attachSavedToChat(item)
             },
         )
@@ -949,7 +961,9 @@ private fun formLabel(value: String): String = when (value) {
         HorizontalDivider()
     }
 }
-@Composable private fun LeafletOverview(server: String, product: MedicineProduct) {
+@Composable private fun LeafletOverview(
+    server: String, product: MedicineProduct, question: String, onSection: (String) -> Unit,
+) {
     val productId = product.id
     var leaflet by remember(server, productId) { mutableStateOf<MedicineLeaflet?>(null) }
     var failed by remember(server, productId) { mutableStateOf(false) }
@@ -980,14 +994,25 @@ private fun formLabel(value: String): String = when (value) {
             }
             val restrictions = section("Противопоказания")?.text.orEmpty()
             val knownProduct = productId == "analgin-500-tab-bzmp"
-            val askAge = knownProduct && restrictions.contains("детский возраст до 15 лет", ignoreCase = true)
-            val askPregnancy = knownProduct && restrictions.contains("беременность и период лактации", ignoreCase = true)
+            val topic = question.lowercase()
+            val titles = when {
+                Regex("хран|срок годност").containsMatchIn(topic) -> listOf("Условия хранения", "Срок хранения")
+                Regex("совмест|взаимодейств").containsMatchIn(topic) -> listOf("Лекарственные взаимодействия")
+                Regex("побоч").containsMatchIn(topic) -> listOf("Побочные действия")
+                else -> listOf("Показания к применению", "Противопоказания", "Способ применения и дозы")
+            }
+            val aboutUse = "Способ применения и дозы" in titles
+            val ageLimit = Regex("(?iu)(?:детский возраст|дети в возрасте|детям в возрасте)\\s+до\\s+(\\d{1,2})\\s+лет")
+                .findAll(restrictions).map { it.groupValues[1].toInt() }.distinct().toList().singleOrNull()
+            val askAge = aboutUse && ageLimit != null
+            val askPregnancy = aboutUse && Regex("(?iu)беременн|лактаци|грудн.{0,8} вскармлив")
+                .containsMatchIn(restrictions)
             val needsAnswers = askAge || askPregnancy
             if (needsAnswers && !showSummary) {
                 if (askAge) {
                     Text("Сколько лет человеку, для которого вы спрашиваете?")
                     ChoiceField(ageGroup.ifEmpty { "Выбрать возраст" },
-                        listOf("Младше 15 лет", "15 лет", "16 лет и старше", "Не указывать")) { ageGroup = it }
+                        listOf("Младше $ageLimit лет", "$ageLimit лет", "${ageLimit!! + 1} лет и старше", "Не указывать")) { ageGroup = it }
                 }
                 if (askPregnancy) {
                     Text("Актуальны ли беременность или грудное вскармливание?")
@@ -999,7 +1024,7 @@ private fun formLabel(value: String): String = when (value) {
             } else {
                 val indications = section("Показания к применению")?.text.orEmpty()
                 val summary = buildList {
-                    if (knownProduct) {
+                    if (knownProduct && aboutUse) {
                         if (askPregnancy && pregnancy in listOf("Беременность", "Грудное вскармливание")) {
                             add("Анальгин противопоказан при беременности и грудном вскармливании. Обсудите с врачом, что можно использовать в вашем случае.")
                         } else if (askAge && ageGroup == "Младше 15 лет") {
@@ -1024,13 +1049,32 @@ private fun formLabel(value: String): String = when (value) {
                             }
                         }
                     }
+                    if (!knownProduct || !aboutUse) {
+                        if ("Условия хранения" in titles) {
+                            titles.mapNotNull(::section).filter { it.text.length <= 240 }.forEach {
+                                add("${it.title}: ${it.text.trim()}")
+                            }
+                        }
+                        if (askAge && ageGroup == "Младше $ageLimit лет") {
+                            add("В противопоказаниях указан возраст младше $ageLimit лет. Подходящий вариант обсудите с врачом.")
+                        }
+                        if (askPregnancy && pregnancy in listOf("Беременность", "Грудное вскармливание")) {
+                            add("В противопоказаниях есть сведения о беременности или грудном вскармливании. Проверьте этот раздел с врачом или фармацевтом.")
+                        }
+                    }
                 }
                 Text(
                     summary.joinToString("\n\n").ifEmpty {
-                        "Для этой упаковки краткая сводка пока недоступна. Можно открыть инструкцию или задать вопрос о конкретном разделе."
+                        "Вот разделы инструкции, которые относятся к вашему вопросу."
                     },
                     style = MaterialTheme.typography.bodyLarge,
                 )
+                if (!knownProduct || !aboutUse) {
+                    titles.mapNotNull(::section).forEach { relevant ->
+                        TextButton(onClick = { onSection(relevant.id) }) { Text(relevant.title) }
+                    }
+                    if (titles.none { section(it) != null }) Label("В доступной инструкции подходящий раздел не найден.")
+                }
                 Label("Это справка по инструкции. Подходит ли вам препарат, уточните у врача или фармацевта.")
                 if (needsAnswers) TextButton(onClick = { showSummary = false }) { Text("Изменить ответы") }
             }

@@ -311,15 +311,15 @@ openly in README and REFLECTION.
 No team member had own package photos beyond one (`eval/photos/analgin.jpg`) and time was short, so we added photos
 from **Wikimedia Commons**. Why Commons: its files carry explicit open licences (CC BY, CC BY-SA, CC0), which allows
 keeping them in a public repo with attribution. Pharmacy-site images and MedElement text were not used (rights unclear).
-Method: public API, identifying User-Agent, one request per 1-2 s; 15 candidates fetched, 11 viewed, 6 kept.
+Method: public API, identifying User-Agent, one request per 1-2 s; 25 candidates fetched in two passes, 21 viewed, 12 kept.
 Sources, authors and licences: `eval/photos_web/ATTRIBUTION.md`.
 
 What these photos can and cannot show (also stated in ATTRIBUTION.md):
-- They are Russian-registered products (Цитрамон П, Мукалтин, Валидол, Корвалол); none is in our catalogue and none is
+- They are Russian-registered products (Цитрамон П, Мукалтин, Валидол, Корвалол, Парацетамол, Уголь активированный, Долгит); none is in our catalogue and none is
   a Kazakhstan-market product. Every case therefore has `expected: null`: a confident match would be a confident wrong match.
 - They are clean studio-style shots, much easier than hand-held phone photos. Results on them are an optimistic bound.
-- The cases (`eval/cases_identify_web.json`, 6 cases, 4 products) were written by the coding agent from the images
-  (`reviewed: false`). Same product, same split: tune = Цитрамон П, Мукалтин; heldout = Валидол x2, Корвалол x2.
+- The cases (`eval/cases_identify_web.json`, 12 cases, 7 product names) were written by the coding agent from the images
+  (`reviewed: false`). Same product, same split: tune (4 cases) = Цитрамон П, Мукалтин, Парацетамол x2; heldout (8 cases) = Валидол x2, Корвалол x2, Уголь активированный x3, Долгит. Парацетамол x2 deliberately differ: one pack prints no strength (expected null), the other prints 500 мг.
 - **Not run**: the vision model needs `GEMINI_API_KEY`, which was not available. No numbers exist for these cases yet.
 
 Rejected on purpose: a model-written "paracetamol leaflet" returned by a web search (not an official text; using it would

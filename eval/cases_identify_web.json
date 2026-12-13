@@ -94,5 +94,106 @@
    "by": "agent-draft from the image",
    "reviewed": false
   }
+ },
+ {
+  "id": "web-paracetamol-01",
+  "image": "eval/photos_web/ru-paracetamol-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Парацетамол",
+   "strength": null
+  },
+  "lang": "ru",
+  "split": "tune",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  },
+  "note": "The catalogue holds a fictional SAMPLE 'Парацетамол-Образец' 500 мг; a confident match to it counts as wrong here."
+ },
+ {
+  "id": "web-paracetamol-02",
+  "image": "eval/photos_web/ru-paracetamol-02.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Парацетамол",
+   "strength": "500 мг"
+  },
+  "lang": "ru",
+  "split": "tune",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  },
+  "note": "The catalogue holds a fictional SAMPLE 'Парацетамол-Образец' 500 мг; a confident match to it counts as wrong here."
+ },
+ {
+  "id": "web-ugol-irbit-01",
+  "image": "eval/photos_web/ru-ugol-irbit-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Уголь активированный",
+   "strength": "250 мг",
+   "manufacturer": "ОАО «Ирбитский химико-фармацевтический завод»"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-ugol-irbit-02",
+  "image": "eval/photos_web/ru-ugol-irbit-02.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Уголь активированный",
+   "strength": "250 мг",
+   "manufacturer": "ОАО «Ирбитский химико-фармацевтический завод»"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-ugol-pharmstandard-01",
+  "image": "eval/photos_web/ru-ugol-pharmstandard-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Уголь активированный",
+   "strength": "250 мг",
+   "manufacturer": "ОАО «Фармстандарт-Лексредства»"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
+ },
+ {
+  "id": "web-dolgit-01",
+  "image": "eval/photos_web/ru-dolgit-01.jpg",
+  "expected": null,
+  "expectedFields": {
+   "name": "Долгит",
+   "strength": "5%"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "web-image-unknown-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  }
  }
 ]

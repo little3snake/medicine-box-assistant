@@ -10,7 +10,7 @@ regenerate them.
 |---|---|
 | Retrieval, **BM25 only**, 1 real leaflet (Анальгин 500 мг), 28 cases | **measured** (below) |
 | Retrieval, **hybrid** (BM25 + Gemini embeddings) | **not measured**: needs `GEMINI_API_KEY`, not available when this was written |
-| Identification from photos (vision model) | **not measured**: needs a key. Prepared: 1 own photo + 6 openly licensed web photos of 4 Russian-registered products (`eval/cases_identify_web.json`, expected = not in catalogue). Not run. |
+| Identification from photos (vision model) | **not measured**: needs a key. Prepared: 1 own photo + 12 openly licensed web photos of 7 Russian-registered product names (`eval/cases_identify_web.json`, expected = not in catalogue). Not run. |
 | Answer quality, quote validity, baselines (no documents / full leaflet in the prompt), free vs paid model | **not measured** |
 
 ## Retrieval, BM25 only: `eval/cases_retrieval_real.json`

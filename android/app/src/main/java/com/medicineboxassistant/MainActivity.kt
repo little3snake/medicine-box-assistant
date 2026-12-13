@@ -88,6 +88,7 @@ private fun MedicineApp(model: MedicineViewModel) {
             localNetworkPermission.launch(LocalServerAccess.PERMISSION)
         }
     }
+    var pickPhotoSource by rememberSaveable { mutableStateOf(false) }
     var pickSaved by rememberSaveable { mutableStateOf(false) }
     var showPackage by remember { mutableStateOf(false) }
     var editingPackage by remember { mutableStateOf<SavedMedicine?>(null) }
@@ -181,8 +182,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                         item { BackAction(model) }
                         item { Title("Данные с упаковки", if (model.manualFromChat) "Заполните по фото или введите название вручную." else "Введите название с упаковки.") }
                         if (model.manualFromChat) item { ActionGroup {
-                            SecondaryAction("Заполнить по фото", ::takePhoto, Icons.Outlined.PhotoCamera)
-                            TextButton(onClick = { gallery.launch("image/*") }) { Text("Выбрать фото из галереи") }
+                            SecondaryAction("Заполнить по фото", { pickPhotoSource = true }, Icons.Outlined.PhotoCamera)
                         } }
                         item { Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Field("Название лекарства", model.fields.name) { model.editFields(model.fields.copy(name = it)) }
@@ -222,6 +222,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             if (product.sample) item { Label("Учебный образец. Медицинские ответы по нему недоступны.") }
                             item { ActionGroup {
                                 PrimaryAction("Всё совпадает, продолжить", model::confirm, Icons.Outlined.Check)
+                                if (!model.manualFromChat) SecondaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
                                 SecondaryAction("Исправить данные", { model.navigate(Page.MANUAL) })
                                 TextButton(onClick = { gallery.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать другое фото") }
                             } }
@@ -232,7 +233,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                         if (!model.confirmed) {
                             item {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Title("Чат", "Выберите упаковку для вопроса по инструкции или напишите свой вопрос ниже.")
+                                    Title("Чат", "Выберите лекарство для вопроса по инструкции или напишите свой вопрос ниже.")
                                     PrimaryAction("Выбрать из аптечки", { pickSaved = true }, Icons.Outlined.Inventory2)
                                     SecondaryAction("Найти лекарство", model::startChatSearch, Icons.Outlined.Search)
                                 }
@@ -249,8 +250,8 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item {
                                 Column {
                                     SelectedProduct(product)
-                                    TextButton(onClick = model::startChatSearch) { Text("Сменить упаковку") }
-                                    TextButton(onClick = model::detachPackage) { Text("Убрать упаковку") }
+                                    TextButton(onClick = model::detachPackage) { Text("Сменить лекарство") }
+
                                 }
                             }
                             // Latest exchange first, so the new answer remains visible without a nested scroll view.
@@ -258,8 +259,8 @@ private fun MedicineApp(model: MedicineViewModel) {
                                 Exchange(entry) { model.openLeaflet(it) }
                             } }
                             item { ActionGroup {
-                                SecondaryAction("Открыть инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
-                                SecondaryAction("Сохранить в аптечку", { showPackage = true }, Icons.Outlined.BookmarkBorder)
+                                if (product.sample && !model.demo) Label("Учебная запись. Для проверки ответа выберите лекарство с официальной инструкцией.")
+                                else SecondaryAction("Открыть инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
                             } }
                         }
                     }
@@ -331,6 +332,19 @@ private fun MedicineApp(model: MedicineViewModel) {
                 if (model.page != Page.CHAT) item { Disclaimer() }
             }
         }
+    }
+    if (pickPhotoSource) {
+        AlertDialog(
+            onDismissRequest = { pickPhotoSource = false },
+            title = { Text("Добавить фото лекарства") },
+            text = {
+                ActionGroup {
+                    PrimaryAction("Сфотографировать", { pickPhotoSource = false; takePhoto() }, Icons.Outlined.PhotoCamera)
+                    SecondaryAction("Выбрать из галереи", { pickPhotoSource = false; gallery.launch("image/*") }, Icons.Outlined.Image)
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickPhotoSource = false }) { Text("Отмена") } },
+        )
     }
     if (pickSaved) {
         SavedPackagePicker(
@@ -508,7 +522,7 @@ private val expiryMask = androidx.compose.ui.text.input.VisualTransformation { i
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 16.dp)) {
-            Text("Выбрать упаковку", style = MaterialTheme.typography.headlineSmall)
+            Text("Выбрать лекарство", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
             if (items.isEmpty()) Text("В аптечках пока нет упаковок.")
             Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {

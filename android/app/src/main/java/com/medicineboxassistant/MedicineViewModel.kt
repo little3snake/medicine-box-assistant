@@ -194,6 +194,12 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
         val current = product ?: return
         val trimmed = text.trim()
         if (!confirmed || trimmed.isBlank() || trimmed.length > 2000 || busy) return
+        if (current.sample && !demo) {
+            entries = entries + ChatEntry(trimmed, MedicineAnswer("INSUFFICIENT",
+                "Это учебная запись без официальной инструкции. Для проверки ответа выберите настоящее лекарство, например Анальгин 500 мг.", emptyList()))
+            question = ""
+            return
+        }
         question = trimmed
         perform("Ищем ответ в инструкции…", { ask(trimmed) }) {
             val response = if (demo) MedicineAnswer("INSUFFICIENT", "Это учебный пример интерфейса. Медицинские ответы доступны в режиме API по настоящей инструкции.", emptyList())
@@ -233,7 +239,7 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
     fun savePackage(place: String, expiry: LocalDate?, existing: SavedMedicine? = null) {
         if (place !in places) return
         if (existing == null) {
-            val current = product?.takeIf { confirmed } ?: return
+            val current = product?.takeIf { confirmed || page == Page.CONFIRM } ?: return
             if (saved.any { it.product.id == current.id && it.place == place && it.expiry == expiry?.toString() &&
                     it.server == server && it.demo == demo }) return
             saved = listOf(SavedMedicine(current, server, demo, UUID.randomUUID().toString(), place, expiry?.toString())) + saved

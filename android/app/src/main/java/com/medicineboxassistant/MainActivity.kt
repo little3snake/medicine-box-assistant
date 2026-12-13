@@ -1041,12 +1041,12 @@ private fun formLabel(value: String): String = when (value) {
                                     .firstOrNull { it.startsWith("Взрослым и детям старше 15 лет назначают") }
                                     ?.substringBefore(". Максимальные дозы")
                                     ?.takeIf { it.endsWith("в день") }
-                                if (scheme != null) add("Схема по инструкции: «$scheme».")
-                                if (directions.contains(
+                                val administration = "Таблетки принимают после еды и запивают водой."
+                                    .takeIf { directions.contains(
                                         "Препарат принимают внутрь, после приема пищи. Таблетки следует запивать достаточным количеством воды.",
-                                    )) {
-                                    add("Таблетки принимают после еды и запивают водой.")
-                                }
+                                    ) }
+                                val paragraph = listOfNotNull(scheme?.let { "$it." }, administration)
+                                if (paragraph.isNotEmpty()) add(paragraph.joinToString(" "))
                                 if (section("Особые указания")?.text?.contains(
                                         "Необходима немедленная отмена препарата и консультация врача.",
                                     ) == true) {

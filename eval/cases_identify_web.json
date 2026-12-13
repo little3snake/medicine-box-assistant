@@ -1,5 +1,22 @@
 [
  {
+  "id": "own-analgin-01",
+  "image": "eval/photos/analgin.jpg",
+  "expected": "analgin-500-tab-bzmp",
+  "expectedFields": {
+   "name": "Анальгин",
+   "strength": "500 мг"
+  },
+  "lang": "ru",
+  "split": "heldout",
+  "category": "own-photo-real-product",
+  "annotation": {
+   "by": "agent-draft from the image",
+   "reviewed": false
+  },
+  "note": "Our own phone photo; the only case whose product IS in the catalogue. The manufacturer is a logo only (BORIMED), so it is not in expectedFields."
+ },
+ {
   "id": "web-citramon-p-01",
   "image": "eval/photos_web/ru-citramon-p-01.jpg",
   "expected": null,

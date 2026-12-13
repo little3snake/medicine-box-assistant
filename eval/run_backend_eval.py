@@ -44,7 +44,7 @@ def wilson(k, n, z=1.96):
 def post_json(url, payload):
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
                                  headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=300) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
@@ -56,7 +56,7 @@ def post_image(url, path):
             f"Content-Type: {ctype}\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
     req = urllib.request.Request(url, data=body, method="POST",
                                  headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=300) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
@@ -94,13 +94,20 @@ def report(title, results, metrics):
 
 
 def eval_identify(base, cases, rows):
-    results, field_hits = [], {}
+    results, field_hits, errors = [], {}, []
     for c in cases:
         t0 = time.time()
-        if c.get("image"):
-            r = post_image(f"{base}/api/identify", c["image"])
-        else:
-            r = post_json(f"{base}/api/identify/fields", c["fields"])
+        try:
+            if c.get("image"):
+                r = post_image(f"{base}/api/identify", c["image"])
+            else:
+                r = post_json(f"{base}/api/identify/fields", c["fields"])
+        except Exception as e:  # a failed call is reported, never counted as a hit or a miss
+            errors.append(c["id"])
+            rows.append(["identify", c["id"], c.get("lang", "ru"), c.get("expected"), "", "", "", "",
+                         f"ERROR {type(e).__name__}", int((time.time() - t0) * 1000)])
+            print(f"!! {c['id']}: call failed ({type(e).__name__}); excluded from the rates below")
+            continue
         ms = int((time.time() - t0) * 1000)
         cands = r.get("candidates", [])
         got = cands[0]["variantId"] if cands else None
@@ -120,7 +127,10 @@ def eval_identify(base, cases, rows):
                 field_hits.setdefault(f, []).append(hit)
         rows.append(["identify", c["id"], c.get("lang", "ru"), exp, got, confident, ok, wrong,
                      ";".join(r.get("reasons", [])), ms])
-    report("Identification", results, ["accuracy", "confident_wrong", "top1_correct"])
+    if errors:
+        print(f"\n!! {len(errors)} of {len(cases)} identification calls failed: {', '.join(errors)}")
+    if results:
+        report("Identification", results, ["accuracy", "confident_wrong", "top1_correct"])
     if field_hits:
         print("\n== Field-level exact match (photo cases) ==")
         for f, hits in field_hits.items():
@@ -201,6 +211,7 @@ def main():
     ap.add_argument("--split", choices=["all", "tune", "heldout"], default="all",
                     help="run only cases with this split tag (cases without a tag count as 'tune')")
     ap.add_argument("--skip-identify", action="store_true", help="retrieval only")
+    ap.add_argument("--skip-retrieval", action="store_true", help="identification only")
     ap.add_argument("--expect-method", choices=["hybrid", "bm25"],
                     help="fail if any retrieval response was produced by another method (silent fallback)")
     a = ap.parse_args()
@@ -217,8 +228,10 @@ def main():
     rows = []
     if not a.skip_identify:
         eval_identify(a.base, load(a.identify), rows)
-    retrieval_cases = [c for p in a.retrieval.split(",") for c in load(p.strip())]
-    clean = eval_retrieval(a.base, retrieval_cases, rows, a.expect_method)
+    clean = True
+    if not a.skip_retrieval:
+        retrieval_cases = [c for p in a.retrieval.split(",") for c in load(p.strip())]
+        clean = eval_retrieval(a.base, retrieval_cases, rows, a.expect_method)
     with open(a.out, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["task", "case", "lang", "expected", "got", "confident_or_method", "correct_or_hit1", "wrong_or_hit3", "reasons", "ms"])

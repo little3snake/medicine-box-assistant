@@ -115,16 +115,6 @@ private fun MedicineApp(model: MedicineViewModel) {
         val previousQuestion = generalQuestions.lastOrNull().orEmpty()
         val context = if (followUp) "$previousQuestion. $question" else question
         generalContext = context
-        val inventory = model.cabinetResults("", true)
-            .filter { it.place in availablePlaces && !it.demo && !it.product.sample }
-            .groupBy { it.place }
-        val cabinetSummary = when {
-            availablePlaces.isEmpty() -> "Аптечки для этого вопроса не выбраны."
-            inventory.isEmpty() -> "В выбранных аптечках нет сохранённых лекарств с официальной инструкцией."
-            else -> inventory.entries.joinToString("\n", prefix = "В доступных аптечках сохранены:\n") { (place, items) ->
-                "$place: " + items.map { "${it.product.name} ${it.product.strength}" }.distinct().joinToString(", ")
-            }
-        }
         clarification = ""
         clarificationInput = ""
         val answer = when {
@@ -135,12 +125,21 @@ private fun MedicineApp(model: MedicineViewModel) {
             else -> {
                 clarification = if (followUp) "" else symptomClarification(question)
                 clarification.ifEmpty {
-                    val nextStep = if (inventory.isEmpty()) {
-                        "Если знаете название лекарства, могу помочь найти его инструкцию."
+                    if (!followUp && isCabinetInventoryQuestion(question)) {
+                        val inventory = model.cabinetResults("", true)
+                            .filter { it.place in availablePlaces }
+                            .groupBy { it.place }
+                        when {
+                            availablePlaces.isEmpty() -> "Аптечки для этого вопроса не выбраны."
+                            inventory.isEmpty() -> "В выбранных аптечках нет сохранённых лекарств."
+                            else -> inventory.entries.joinToString("\n", prefix = "В доступных аптечках сохранены:\n") { (place, items) ->
+                                "$place: " + items.map { "${it.product.name} ${it.product.strength}" }.distinct().joinToString(", ")
+                            }
+                        }
                     } else {
-                        "Могу показать показания и противопоказания из инструкции к выбранному лекарству."
+                        "По этому описанию я не могу подтвердить, что в аптечке или каталоге есть подходящее средство. " +
+                            "Обсудите симптомы с врачом. Если знаете название препарата, я могу найти его инструкцию."
                     }
-                    "$cabinetSummary\n\n$nextStep Подходит ли вам лекарство, уточните у врача или фармацевта."
                 }
             }
         }
@@ -523,6 +522,10 @@ private fun MedicineApp(model: MedicineViewModel) {
         text = { Text(item.product.label) }, confirmButton = { TextButton(onClick = { model.removeSaved(item); deleteItem = null }) { Text("Удалить") } },
         dismissButton = { TextButton(onClick = { deleteItem = null }) { Text("Отмена") } }) }
 }
+
+internal fun isCabinetInventoryQuestion(question: String): Boolean =
+    Regex("(?iu)^какие\\s+(?:лекарства|препараты)\\s+(?:у меня\\s+)?есть\\s+(?:дома|в\\s+(?:моей\\s+)?аптечке)[?!.\\s]*$")
+        .matches(question.trim())
 
 internal fun symptomClarification(question: String): String {
     val text = question.lowercase()

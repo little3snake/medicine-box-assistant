@@ -5,6 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SymptomRoutingTest {
+    @Test fun distinguishesAnInventoryRequestFromASymptomQuestion() {
+        assertTrue(isCabinetInventoryQuestion("Какие лекарства есть дома?"))
+        assertFalse(isCabinetInventoryQuestion("Понос, сейчас начался, болит живот"))
+        assertFalse(isCabinetInventoryQuestion("Какие лекарства есть дома от боли в животе?"))
+    }
+
     @Test fun recognizesReportedUrgentParaphrases() {
         listOf(
             "Голова заболела как удар, боль невыносимая",

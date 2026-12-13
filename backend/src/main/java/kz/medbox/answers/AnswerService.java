@@ -66,14 +66,20 @@ public final class AnswerService {
             if (quote == null) return insufficient();
             Passage passage = allowed.get(quote.passageId());
             if (passage == null || quote.text() == null || quote.text().isBlank()
-                    || !passage.text().contains(quote.text()) || !https(passage.sourceUrl())) return insufficient();
+                    || !https(passage.sourceUrl())) return insufficient();
+            // The provider can flatten line breaks. Recover the original source substring.
+            String pattern = java.util.Arrays.stream(quote.text().strip().split("\\s+"))
+                    .map(Pattern::quote).collect(java.util.stream.Collectors.joining("\\s+"));
+            var match = Pattern.compile(pattern).matcher(passage.text());
+            if (!match.find()) return insufficient();
+            String verbatim = match.group();
             boolean belongsToSource = source.sourceUrl().equals(passage.sourceUrl())
                     && source.sections().stream().anyMatch(section ->
                             passage.passageId().equals(section.passageId())
-                                    && section.text().contains(quote.text()));
+                                    && section.text().contains(verbatim));
             if (!belongsToSource) return insufficient();
-            if (seen.add(quote.passageId() + "\n" + quote.text())) {
-                verified.add(new Quote(passage.passageId(), passage.title(), quote.text(), passage.sourceUrl()));
+            if (seen.add(quote.passageId() + "\n" + verbatim)) {
+                verified.add(new Quote(passage.passageId(), passage.title(), verbatim, passage.sourceUrl()));
             }
         }
         // The response is assembled from verified quotations. Model-written medical prose is never emitted.

@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AnswerServiceTest {
     // Synthetic policy fixtures; they are not medicine instructions or production data.
-    private static final String BODY = "TEST ONLY: storage evidence A. Preserve this qualification.";
+    private static final String BODY = "TEST ONLY: storage evidence A.\nPreserve this qualification.";
 
     private Catalogue catalogue(boolean sample, String passageId) {
         Variant variant = new Variant("test", "Test", "test", "1 mg", "test", "Factory", "TEST", null, sample);
@@ -37,6 +37,14 @@ class AnswerServiceTest {
         assertEquals(Status.ANSWERED, result.status());
         assertEquals(BODY, result.answer());
         assertEquals("https://example.org/test-leaflet", result.quotes().getFirst().sourceUrl());
+    }
+
+    @Test
+    void restoresOriginalLineBreakWhenModelFlattensWhitespace() throws Exception {
+        Answer result = service((q, p) -> selection(p.getFirst().passageId(), BODY.replace('\n', ' ')))
+                .ask("test", new Question("Условия хранения?", "ru"));
+        assertEquals(Status.ANSWERED, result.status());
+        assertEquals(BODY, result.quotes().getFirst().text());
     }
 
     @Test

@@ -23,15 +23,18 @@ import java.util.List;
 public final class GeminiAnswerClient implements AnswerGateway {
     private final String apiKey;
     private final String model;
+    private final String fallbackModel;
     private final ObjectMapper mapper;
     private final Duration timeout;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     public GeminiAnswerClient(@Value("${GEMINI_API_KEY:}") String apiKey,
                               @Value("${gemini.model}") String model,
+                              @Value("${GEMINI_ANSWER_FALLBACK_MODEL:gemini-flash-lite-latest}") String fallbackModel,
                               @Value("${GEMINI_TIMEOUT_SECONDS:150}") int timeoutSeconds, ObjectMapper mapper) {
         this.apiKey = apiKey;
         this.model = model;
+        this.fallbackModel = fallbackModel;
         this.mapper = mapper;
         this.timeout = Duration.ofSeconds(Math.max(10, Math.min(timeoutSeconds, 160)));
     }
@@ -60,11 +63,13 @@ public final class GeminiAnswerClient implements AnswerGateway {
         long started = System.nanoTime();
         long deadline = started + timeout.toNanos();
         HttpResponse<String> response = null;
+        String usedModel = model;
         for (int attempt = 0; attempt < 3; attempt++) {
             long remaining = deadline - System.nanoTime();
             if (remaining <= 0) break;
+            if (attempt > 0 && fallbackModel.matches("[a-zA-Z0-9._-]+")) usedModel = fallbackModel;
             HttpRequest request = HttpRequest.newBuilder(URI.create(
-                            "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))
+                            "https://generativelanguage.googleapis.com/v1beta/models/" + usedModel + ":generateContent"))
                     .timeout(Duration.ofNanos(remaining))
                     .header("x-goog-api-key", apiKey)
                     .header("Content-Type", "application/json")
@@ -74,18 +79,18 @@ public final class GeminiAnswerClient implements AnswerGateway {
             if (response.statusCode() != 503 || attempt == 2) break;
             long delay = attempt == 0 ? 1000 : 2500;
             if (deadline - System.nanoTime() <= Duration.ofMillis(delay).toNanos()) break;
-            recordCall(attemptStarted, 503, null, null);
+            recordCall(usedModel, attemptStarted, 503, null, null);
             Thread.sleep(delay);
         }
         if (response == null) throw new IllegalStateException("Истекло время ожидания модели.");
         if (response.statusCode() != 200) {
-            recordCall(started, response.statusCode(), null, null);
+            recordCall(usedModel, started, response.statusCode(), null, null);
             throw new IllegalStateException("Модель временно недоступна (HTTP " + response.statusCode() + ").");
         }
         JsonNode result = mapper.readTree(response.body());
         JsonNode candidate = result.path("candidates").path(0);
         if (!"STOP".equals(candidate.path("finishReason").asText())) {
-            recordCall(started, 200, result.path("usageMetadata"), null);
+            recordCall(usedModel, started, 200, result.path("usageMetadata"), null);
             return new AnswerModel.Selection(AnswerModel.Status.INSUFFICIENT, List.of());
         }
         StringBuilder text = new StringBuilder();
@@ -93,14 +98,14 @@ public final class GeminiAnswerClient implements AnswerGateway {
             if (!part.path("thought").asBoolean(false)) text.append(part.path("text").asText(""));
         }
         AnswerModel.Selection selection = mapper.readValue(text.toString(), AnswerModel.Selection.class);
-        recordCall(started, 200, result.path("usageMetadata"), selection);
+        recordCall(usedModel, started, 200, result.path("usageMetadata"), selection);
         return selection;
     }
 
-    private void recordCall(long started, int status, JsonNode usage, AnswerModel.Selection result) {
+    private void recordCall(String usedModel, long started, int status, JsonNode usage, AnswerModel.Selection result) {
         // Deliberately excludes credentials, request bodies, photos and user questions.
         ObjectNode log = mapper.createObjectNode();
-        log.put("model", model);
+        log.put("model", usedModel);
         log.put("latencyMs", (System.nanoTime() - started) / 1_000_000);
         log.put("httpStatus", status);
         log.set("tokens", usage == null ? mapper.nullNode() : usage);

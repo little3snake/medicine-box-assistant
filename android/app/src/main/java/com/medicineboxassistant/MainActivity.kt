@@ -169,7 +169,13 @@ private fun MedicineApp(model: MedicineViewModel) {
         } else {
         val listState = rememberLazyListState()
         LaunchedEffect(model.page) { listState.scrollToItem(0) }
-        LaunchedEffect(model.entries.size) { if (model.entries.isNotEmpty()) listState.animateScrollToItem(0) }
+        LaunchedEffect(model.page, model.entries, generalQuestions) {
+            if (model.page == Page.CHAT && (model.entries.isNotEmpty() || !model.confirmed && generalQuestions.isNotEmpty())) {
+                androidx.compose.runtime.withFrameNanos { }
+                val lastIndex = listState.layoutInfo.totalItemsCount - 1
+                if (lastIndex >= 0) listState.scrollToItem(lastIndex)
+            }
+        }
         LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState,
             contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             if (model.busy) {
@@ -248,7 +254,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                                     SecondaryAction("Найти лекарство", model::startChatSearch, Icons.Outlined.Search)
                                 }
                             }
-                            generalQuestions.asReversed().forEach { question ->
+                            generalQuestions.forEach { question ->
                                 item {
                                     Exchange(ChatEntry(question, MedicineAnswer("REFER_TO_PHARMACIST",
                                         "Общий чат пока даёт только справочную подсказку. Если вопрос о симптомах или выборе лекарства, обсудите его с врачом или фармацевтом. Чтобы прочитать инструкцию к конкретному препарату, прикрепите упаковку.",
@@ -264,14 +270,13 @@ private fun MedicineApp(model: MedicineViewModel) {
 
                                 }
                             }
-                            // Latest exchange first, so the new answer remains visible without a nested scroll view.
-                            model.entries.asReversed().forEachIndexed { index, entry -> item(key = "exchange-${model.entries.size - index}") {
-                                Exchange(entry) { model.openLeaflet(it) }
-                            } }
                             item { ActionGroup {
                                 if (product.sample && !model.demo) Label("Учебная запись. Для проверки ответа выберите лекарство с официальной инструкцией.")
                                 else SecondaryAction("Открыть инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
                             } }
+                            model.entries.forEachIndexed { index, entry ->
+                                item(key = "exchange-$index") { Exchange(entry) { model.openLeaflet(it) } }
+                            }
                         }
                     }
                     Page.LEAFLET -> {

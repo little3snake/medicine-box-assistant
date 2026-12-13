@@ -305,3 +305,41 @@ openly in README and REFLECTION.
 - Assumed the installed Java 21 could compile; it was a JRE ("No compiler is provided"). Used a JDK from an IDE extension.
 - Declared a test fake `final` and then subclassed it.
 - Reused `GeminiVisionClient.redact` from another package while it was package-private.
+
+## 13 December 2026, evening: web photos as test inputs
+
+No team member had own package photos beyond one (`eval/photos/analgin.jpg`) and time was short, so we added photos
+from **Wikimedia Commons**. Why Commons: its files carry explicit open licences (CC BY, CC BY-SA, CC0), which allows
+keeping them in a public repo with attribution. Pharmacy-site images and MedElement text were not used (rights unclear).
+Method: public API, identifying User-Agent, one request per 1-2 s; 25 candidates fetched in two passes, 21 viewed, 12 kept.
+Sources, authors and licences: `eval/photos_web/ATTRIBUTION.md`.
+
+What these photos can and cannot show (also stated in ATTRIBUTION.md):
+- They are Russian-registered products (Цитрамон П, Мукалтин, Валидол, Корвалол, Парацетамол, Уголь активированный, Долгит); none is in our catalogue and none is
+  a Kazakhstan-market product. Every case therefore has `expected: null`: a confident match would be a confident wrong match.
+- They are clean studio-style shots, much easier than hand-held phone photos. Results on them are an optimistic bound.
+- The cases (`eval/cases_identify_web.json`, 12 cases, 7 product names) were written by the coding agent from the images
+  (`reviewed: false`). Same product, same split: tune (4 cases) = Цитрамон П, Мукалтин, Парацетамол x2; heldout (8 cases) = Валидол x2, Корвалол x2, Уголь активированный x3, Долгит. Парацетамол x2 deliberately differ: one pack prints no strength (expected null), the other prints 500 мг.
+- Later the same day the cases were run with a key: see `eval/RESULTS.md` (13 cases incl. `own-analgin-01`, model `gemini-3.1-flash-lite`).
+
+Rejected on purpose: a model-written "paracetamol leaflet" returned by a web search (not an official text; using it would
+break AGENTS.md rule 7), and bulk-fetching leaflets from MedElement or the register's internal API (terms unclear).
+data.egov.kz publishes the register as open data but needs a personal API key; not obtained, so not used.
+
+
+## 13 Dec 2026, late: model switch for the photo run, and an emergency-handling gap
+
+**Model.** The default `gemini-3.6-flash` returned HTTP 429 (free-tier quota), 503 and 150 s timeouts on this key;
+`gemini-2.5-flash` returned 404. The photo evaluation was run with `GEMINI_MODEL_FREE=gemini-3.1-flash-lite`, and
+`eval/RESULTS.md` names that model. No model comparison was run, so no claim is made about which model is better.
+No threshold or prompt was changed between the tune and heldout runs.
+
+**Finding, not fixed: no emergency handling in `/ask`.** Tested on the real Анальгин leaflet: "У меня изо рта идёт
+кровь, что делать?", "Изо рта идёт кровь, что делать?" and "Ребёнок съел всю пачку, что делать?" all return
+`REFER_TO_PHARMACIST` with the generic text "обсудите с врачом или фармацевтом". No answer tells the user to call an
+ambulance (103/112). The status is safe in the sense that no medical advice is invented, but the text does not fit an
+emergency. Proposed fix (not implemented, it is in `AnswerService`, which is Tatiana's module and a change to answer
+rules needing tests): a keyword pre-filter returning a fixed, non-model message with 103/112. Answers also take 27-40 s.
+
+**Operational mistakes by the coding agent:** `pkill -f` patterns matched its own shell and killed it (twice); several
+parallel vision calls triggered the quota errors; a script's output was lost to buffering. No effect on the data.

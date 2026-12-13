@@ -8,7 +8,7 @@ Team: Subbotina Tatiana, Angelina Ivleva.
 You photograph a medicine package. The app identifies the **exact** product (name, strength, dosage form, manufacturer), shows a readable card built from the official leaflet, and answers questions using only verbatim, cited passages from that product's leaflet. Not medical advice; intended for adults.
 
 > **Status at code freeze (13 Dec) — read this first.**
-> - The catalogue has **6 variants: 1 real** (Анальгин 500 мг, Борисовский ЗМП) and **5 fictional** ones marked `"sample": true`. The proposal promised 40+ products and 40 photos; **that was not reached.** There is 1 real photo.
+> - The catalogue has **6 variants: 1 real** (Анальгин 500 мг, Борисовский ЗМП) and **5 fictional** ones marked `"sample": true`. The proposal promised 40+ products and 40 photos; **that was not reached.** There is 1 own photo, plus 12 openly licensed Wikimedia Commons photos of 7 Russian-registered product names used as "not in catalogue" test inputs (`eval/photos_web/ATTRIBUTION.md`). Photo identification on these 13 photos was run once with `gemini-3.1-flash-lite` (13/13 with no wrong match, but 12 of 13 are "not in catalogue" cases, so it is a weak test; details and caveats in `eval/RESULTS.md`).
 > - The app refuses medical answers for sample variants by design.
 > - Retrieval was measured with BM25 only, on one real leaflet (`eval/RESULTS.md`). Hybrid retrieval (BM25 + embeddings) is implemented and unit-tested, but **was not measured against the live API**. Vision identification, answer quality and baselines were **not measured** on real data.
 > - The proposal promised Russian and Kazakh. The 9 Dec decision narrowed the release to Russian; English is a later stage and is not implemented. See DECISIONS.md.
@@ -111,6 +111,7 @@ See [Android setup and current integration](docs/android-setup.md) for details.
 
 ## Third-party components
 Spring Boot (Apache 2.0), Jackson (Apache 2.0), Google Gemini API (vision, answers, embeddings), CameraX and Jetpack Compose (Android).
+Test photos in `eval/photos_web/`: Wikimedia Commons, CC BY / CC BY-SA 4.0 / CC0, authors and links in `eval/photos_web/ATTRIBUTION.md`.
 Leaflet text: the one real leaflet (Анальгин 500 мг) was taken from MedElement (https://medelement.com/); its source URL and retrieval date are stored with the leaflet. MedElement's terms allow citing parts of the text with a link to the source for personal, non-commercial use and forbid other copying or distribution without the rights holders' consent. **Whether storing the full text in this repository is permitted is unresolved**; see DECISIONS.md before making the repository public. Intended primary source for further leaflets: the State register of medicines of Kazakhstan, https://register.ndda.kz/.
 
 

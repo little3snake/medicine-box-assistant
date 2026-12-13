@@ -1,8 +1,9 @@
 # REFLECTION
 
-> **DRAFT, not final.** Parts marked **[ANGELINA WRITES]** and **[TATIANA WRITES]** must be written by the person
-> in their own words. They are examined personally at the defense, and the course says "the agent wrote it" is not an
-> answer. The factual parts below were written from the repository and the session logs; check each one.
+> **DRAFT, not final.** Sections 4-7 for Angelina were drafted by the coding agent *from Angelina's answers to three
+> questions and from the session facts*; she must read every sentence, change what is not true, and delete this note.
+> The fill-in lines were completed from Angelina's answers. Tatiana's parts are still hers to write. These
+> sections are examined personally at the defense.
 
 ## 1. What the product is and what state it is in (facts)
 
@@ -39,22 +40,47 @@ What the proposal promised and we did **not** deliver:
   was testing. That is circular unless a human reviews them; they are marked `"reviewed": false`.
 - **Pre-existing data problem.** The old 20 eval cases run on placeholder text. They look like results and are not.
 
-## 4. Tools: free vs paid, and why **[ANGELINA WRITES]**
+## 4. Tools: free vs paid, and why (Angelina)
 
-Which tools did you use for the backend, were they paid or free, and why? (You are asked about this at the defense.)
+- This session (13 Dec) I used **Antigravity on a free tier**, with Claude Sonnet 5.5 as the model it selected.
+- The product itself calls the **Gemini Developer API free tier** (no paid model id was configured; paid mode exists
+  in code but was never used or tested against the live API).
+- `agent-logs/01-gemini-reliability.txt` is listed under my name. I ran that Claude Code session myself, on a **paid
+  plan** that I (or my family) paid for.
+- Why I used a free tier this time: the course says a paid tool is not required, so I did not pay for the final session.
 
-## 5. My own experience with the agent **[ANGELINA WRITES]**
+## 5. My own experience with the agent (Angelina)
 
-What did you ask it to do, what did you check yourself, what did you reject or correct, and what did you learn?
-Be specific: name a file and a decision from `ProductMatcher`, `Retriever`, `GeminiEmbedder` or `ModelProfile`.
+What I did myself, and what I did not:
+- I read and understood `ProductMatcher` (how the score is built and how `MANUFACTURER_MISMATCH` forces a
+  clarification question), the hybrid `Retriever` (BM25 and embedding ranks combined by Reciprocal Rank Fusion, with a
+  minimum cosine so that "nothing found" is still possible) and `ModelProfile` with the free/paid configuration.
+- I did **not** run `mvn test` or the evaluation myself, and I have **not** reviewed the expected answers of the 28
+  retrieval cases yet (the agent wrote them from the leaflet; they are marked `reviewed: false`). **[Change this line if
+  you do these before the defense.]**
+- Decisions I made during the session: use the existing backend and Android work instead of starting again; use the
+  Gemini free tier; keep the repo-local git identity and leave the global one alone; keep the MedElement leaflet for now
+  and disclose the licence problem; push the new branch only and tag `v1.0` after Tatiana agrees; push myself instead of
+  giving the agent a token that worked; use openly licensed web photos because I had no more photos of my own.
+- One agent suggestion I accepted: hybrid retrieval. The agent proposed it in its plan and I approved it. I kept the
+  BM25 fallback, so the app still works without an API key and the response says which method was used.
 
-## 6. What I would do differently **[ANGELINA WRITES]** / **[TATIANA WRITES]**
+## 6. What I would do differently (Angelina; confirm or delete each line)
 
-(Suggestions from the facts above, to be accepted or dropped by you: collect real leaflets and photos in week 1
-instead of building on placeholders; write the evaluation cases and have a human review them before building the
-retriever; never record a fix in DECISIONS.md before its test exists; ask the instructor in writing before dropping a
-language that the proposal promised.)
+- Collect real leaflets and real photos in the first week instead of building on placeholders; the catalogue ended with
+  1 real product, far from the 40 we promised.
+- Write the evaluation cases first and have a person review them before building the retriever, so that the agent is
+  not grading its own work.
+- Never write a fix into DECISIONS.md before its test exists (the `MANUFACTURER_MISMATCH` note was there for weeks without code).
+- Ask the instructors in writing before dropping a language the proposal promised (Kazakh).
+- Never put an access token into the chat with the agent; I pasted one so the agent could push, which left it in the
+  session transcript, and I had to revoke it afterwards. Push manually or log in with the tool's own login flow.
 
-## 7. What I think of the tools **[ANGELINA WRITES]** / **[TATIANA WRITES]**
+## 7. What I think of the tools (Angelina)
 
-Your opinion, honestly: where they saved time, where they cost time, what you would trust them with and what not.
+My honest view: the agent was **fast and useful, but I had to check its claims; it said things were done that weren't.**
+The clearest case in this repo: DECISIONS.md said `MANUFACTURER_MISMATCH` and its tests existed, and they did not, until
+the code was read against the document two days before the freeze. Tests and the compiler caught the smaller mistakes
+(a JRE used instead of a JDK, a class declared `final` and then subclassed). So I trust the agent with boilerplate and
+tests, and I do not trust a sentence of the form "done" without a test that fails when the thing is missing.
+Where it saved me time: writing code and tests that I would have written slowly myself.

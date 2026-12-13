@@ -334,7 +334,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item { ActionGroup {
                                 if (product.sample && !model.demo) Label("Учебная запись. Для проверки ответа выберите лекарство с официальной инструкцией.")
                                 else {
-                                    if (!model.demo) LeafletOverview(model.server, product.id)
+                                    if (!model.demo) LeafletOverview(model.server, product, model::openLeaflet)
                                     SecondaryAction("Открыть полную инструкцию", model::openLeaflet, Icons.Outlined.MenuBook)
                                 }
                             } }
@@ -949,10 +949,14 @@ private fun formLabel(value: String): String = when (value) {
         HorizontalDivider()
     }
 }
-@Composable private fun LeafletOverview(server: String, productId: String) {
+@Composable private fun LeafletOverview(server: String, product: MedicineProduct, onSection: (String) -> Unit) {
+    val productId = product.id
     var leaflet by remember(server, productId) { mutableStateOf<MedicineLeaflet?>(null) }
     var failed by remember(server, productId) { mutableStateOf(false) }
     var attempt by remember(server, productId) { mutableIntStateOf(0) }
+    var ageGroup by remember(server, productId) { mutableStateOf("") }
+    var pregnancy by remember(server, productId) { mutableStateOf("") }
+    var showSummary by remember(server, productId) { mutableStateOf(false) }
     LaunchedEffect(server, productId, attempt) {
         failed = false
         try {
@@ -971,14 +975,52 @@ private fun formLabel(value: String): String = when (value) {
         }
         document == null -> Label("Загружаем сведения из инструкции…")
         else -> {
-            val sectionTitles = listOf("показания к применению", "противопоказания", "способ применения и дозы")
-            val sections = sectionTitles.mapNotNull { title ->
-                document.sections.firstOrNull { it.title.trim().equals(title, ignoreCase = true) && it.text.isNotBlank() }
+            fun section(title: String) = document.sections.firstOrNull {
+                it.title.trim().equals(title, ignoreCase = true) && it.text.isNotBlank()
             }
-            if (sections.isNotEmpty()) {
-                Text("Основное из инструкции", style = MaterialTheme.typography.titleMedium)
-                sections.forEach { section -> EvidencePanel(section.title, section.text, document.sourceUrl) }
-                Label("Сведения из инструкции. Как применять препарат в вашем случае, уточните у врача или фармацевта.")
+            if (!showSummary) {
+                Text("Для кого вы хотите посмотреть инструкцию к препарату «${product.name}»?",
+                    style = MaterialTheme.typography.bodyLarge)
+                ChoiceField(ageGroup.ifEmpty { "Возрастная группа" },
+                    listOf("Взрослый", "Ребёнок", "Не указывать")) { ageGroup = it }
+                Text("Актуальны ли беременность или грудное вскармливание?",
+                    style = MaterialTheme.typography.bodyLarge)
+                ChoiceField(pregnancy.ifEmpty { "Беременность или кормление" },
+                    listOf("Беременность", "Грудное вскармливание", "Не актуально", "Не указывать")) { pregnancy = it }
+                PrimaryAction("Показать сведения", { showSummary = true },
+                    enabled = ageGroup.isNotBlank() && pregnancy.isNotBlank())
+            } else {
+                val restrictions = section("Противопоказания")
+                val maternity = section("Беременность и лактация")
+                val indications = section("Показания к применению")
+                val dosing = section("Способ применения и дозы")
+                if (pregnancy in listOf("Беременность", "Грудное вскармливание")) {
+                    Text("Сначала стоит проверить ограничения при беременности и грудном вскармливании.")
+                    maternity?.let {
+                        Text("«${it.text.trim()}»", style = MaterialTheme.typography.bodyLarge)
+                    } ?: Label("Отдельного раздела об этом в доступной инструкции нет.")
+                }
+                if (ageGroup == "Ребёнок") {
+                    val ageRestrictions = restrictions?.text.orEmpty().lineSequence()
+                        .map(String::trim)
+                        .filter { it.contains("дет", ignoreCase = true) }
+                        .toList()
+                    if (ageRestrictions.isNotEmpty()) {
+                        Text("Для детей в противопоказаниях указано: «${ageRestrictions.joinToString("\n")}».")
+                    } else {
+                        Text("Возрастные ограничения для ребёнка стоит уточнить у врача или фармацевта.")
+                    }
+                }
+                indications?.text?.lineSequence()?.firstOrNull { it.isNotBlank() }?.let {
+                    Text("Среди показаний в инструкции указано: «${it.trim()}».", style = MaterialTheme.typography.bodyLarge)
+                }
+                dosing?.let { TextButton(onClick = { onSection(it.id) }) { Text("Как принимают по инструкции") } }
+                restrictions?.let { TextButton(onClick = { onSection(it.id) }) { Text("Проверить противопоказания") } }
+                section("Лекарственные взаимодействия")?.let {
+                    TextButton(onClick = { onSection(it.id) }) { Text("Проверить совместимость") }
+                }
+                Label("Это справка по инструкции. Подходит ли вам препарат, уточните у врача или фармацевта.")
+                TextButton(onClick = { showSummary = false }) { Text("Изменить ответы") }
             }
         }
     }

@@ -978,53 +978,50 @@ private fun formLabel(value: String): String = when (value) {
             fun section(title: String) = document.sections.firstOrNull {
                 it.title.trim().equals(title, ignoreCase = true) && it.text.isNotBlank()
             }
-            if (!showSummary) {
-                Text("Для кого вы хотите посмотреть инструкцию к препарату «${product.name}»?",
-                    style = MaterialTheme.typography.bodyLarge)
-                ChoiceField(ageGroup.ifEmpty { "Возрастная группа" },
-                    listOf("Взрослый", "Ребёнок", "Не указывать")) { ageGroup = it }
-                Text("Актуальны ли беременность или грудное вскармливание?",
-                    style = MaterialTheme.typography.bodyLarge)
-                ChoiceField(pregnancy.ifEmpty { "Беременность или кормление" },
-                    listOf("Беременность", "Грудное вскармливание", "Не актуально", "Не указывать")) { pregnancy = it }
+            val restrictions = section("Противопоказания")?.text.orEmpty()
+            val knownProduct = productId == "analgin-500-tab-bzmp"
+            val askAge = knownProduct && restrictions.contains("детский возраст до 15 лет", ignoreCase = true)
+            val askPregnancy = knownProduct && restrictions.contains("беременность и период лактации", ignoreCase = true)
+            val needsAnswers = askAge || askPregnancy
+            if (needsAnswers && !showSummary) {
+                if (askAge) {
+                    Text("Сколько лет человеку, для которого вы спрашиваете?")
+                    ChoiceField(ageGroup.ifEmpty { "Выбрать возраст" },
+                        listOf("Младше 15 лет", "15 лет", "16 лет и старше", "Не указывать")) { ageGroup = it }
+                }
+                if (askPregnancy) {
+                    Text("Актуальны ли беременность или грудное вскармливание?")
+                    ChoiceField(pregnancy.ifEmpty { "Выбрать ответ" },
+                        listOf("Беременность", "Грудное вскармливание", "Не актуально", "Не указывать")) { pregnancy = it }
+                }
                 PrimaryAction("Показать сведения", { showSummary = true },
-                    enabled = ageGroup.isNotBlank() && pregnancy.isNotBlank())
+                    enabled = (!askAge || ageGroup.isNotBlank()) && (!askPregnancy || pregnancy.isNotBlank()))
             } else {
-                val restrictions = section("Противопоказания")?.text.orEmpty()
                 val indications = section("Показания к применению")?.text.orEmpty()
                 val summary = buildList {
-                    if (productId == "analgin-500-tab-bzmp") {
-                        val warnings = listOfNotNull(
-                            "По инструкции к этой упаковке Анальгин противопоказан при беременности и грудном вскармливании."
-                                .takeIf { restrictions.contains("беременность и период лактации", ignoreCase = true) },
-                            "По инструкции этот препарат нельзя применять у детей младше 15 лет."
-                                .takeIf { restrictions.contains("детский возраст до 15 лет", ignoreCase = true) },
-                        )
-                        val warningsFirst = ageGroup == "Ребёнок" ||
-                            pregnancy == "Беременность" || pregnancy == "Грудное вскармливание"
-                        if (warningsFirst) {
-                            addAll(warnings)
-                            add("Обсудите с врачом, что можно использовать в вашем случае.")
+                    if (knownProduct) {
+                        if (askPregnancy && pregnancy in listOf("Беременность", "Грудное вскармливание")) {
+                            add("Анальгин противопоказан при беременности и грудном вскармливании. Обсудите с врачом, что можно использовать в вашем случае.")
+                        } else if (askAge && ageGroup == "Младше 15 лет") {
+                            add("Анальгин противопоказан детям младше 15 лет. Подходящий вариант обсудите с врачом.")
+                        } else if (askAge && ageGroup == "15 лет") {
+                            add("Схема приёма в доступной инструкции указана для тех, кто старше 15 лет. Для возраста ровно 15 лет уточните применение у врача или фармацевта.")
                         } else {
                             if (indications.contains("головная, зубная боль", ignoreCase = true)) {
                                 add("Головная и зубная боль входят в показания к применению Анальгина.")
                             }
-                            if (ageGroup == "Взрослый" && pregnancy == "Не актуально") {
-                                val dosingLines = section("Способ применения и дозы")?.text.orEmpty().lineSequence()
-                                val dosing = dosingLines.filter {
-                                    it.startsWith("Препарат принимают внутрь") ||
-                                        it.startsWith("Взрослым и детям старше 15 лет") ||
-                                        it.startsWith("Продолжительность приема") ||
-                                        it.startsWith("Увеличение суточной дозы")
-                                }.toList()
-                                if (dosing.size == 4) add("Справочная схема приёма: «${dosing.joinToString("\n")}»")
+                            if (ageGroup == "16 лет и старше" && pregnancy == "Не актуально") {
+                                if (section("Способ применения и дозы")?.text?.contains(
+                                        "Препарат принимают внутрь, после приема пищи. Таблетки следует запивать достаточным количеством воды.",
+                                    ) == true) {
+                                    add("В разделе о приёме указано, что таблетки принимают после еды и запивают водой. Схему для вашей ситуации уточните у врача или фармацевта.")
+                                }
                                 if (section("Особые указания")?.text?.contains(
                                         "Необходима немедленная отмена препарата и консультация врача.",
                                     ) == true) {
                                     add("Если на фоне приёма поднялась температура или появилось воспаление во рту или горле, прекратите приём и срочно обратитесь к врачу.")
                                 }
                             }
-                            addAll(warnings)
                         }
                     }
                 }
@@ -1035,7 +1032,7 @@ private fun formLabel(value: String): String = when (value) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Label("Это справка по инструкции. Подходит ли вам препарат, уточните у врача или фармацевта.")
-                TextButton(onClick = { showSummary = false }) { Text("Изменить ответы") }
+                if (needsAnswers) TextButton(onClick = { showSummary = false }) { Text("Изменить ответы") }
             }
         }
     }

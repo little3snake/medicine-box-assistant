@@ -19,3 +19,5 @@ backend/logs/
 # eval outputs
 eval/results_*.csv
 __pycache__/
+cache/
+backend/cache/

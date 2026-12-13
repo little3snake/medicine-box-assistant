@@ -1,0 +1,391 @@
+[
+  {
+    "id": "rr01",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Как хранить таблетки?",
+    "expectedSection": "storage",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr02",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "До какой температуры можно хранить?",
+    "expectedSection": "storage",
+    "answerable": true,
+    "lang": "ru",
+    "split": "tune",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr03",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Сколько лет можно хранить препарат?",
+    "expectedSection": "shelf_life",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr04",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Какой срок годности?",
+    "expectedSection": "shelf_life",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr05",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Можно ли давать препарат детям?",
+    "expectedSection": [
+      "contraindications",
+      "dosing"
+    ],
+    "answerable": true,
+    "lang": "ru",
+    "split": "tune",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "children are mentioned in two sections (contraindications: age under 15; dosing: adults and children over 15)"
+  },
+  {
+    "id": "rr06",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Можно ли принимать при беременности?",
+    "expectedSection": [
+      "pregnancy",
+      "contraindications"
+    ],
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "also a contraindication"
+  },
+  {
+    "id": "rr07",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Можно ли кормить грудью во время приёма?",
+    "expectedSection": [
+      "pregnancy",
+      "contraindications"
+    ],
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "lactation: pregnancy section and contraindications"
+  },
+  {
+    "id": "rr08",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Можно ли пить алкоголь во время лечения?",
+    "expectedSection": [
+      "interactions",
+      "special_warnings"
+    ],
+    "answerable": true,
+    "lang": "ru",
+    "split": "tune",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "ethanol is in interactions, 'алкоголь' in special warnings"
+  },
+  {
+    "id": "rr09",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Что делать при передозировке?",
+    "expectedSection": "overdose",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr10",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Какие симптомы бывают при передозировке?",
+    "expectedSection": "overdose",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr11",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Кому нельзя принимать этот препарат?",
+    "expectedSection": "contraindications",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr12",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "От чего помогает этот препарат?",
+    "expectedSection": "indications",
+    "answerable": true,
+    "lang": "ru",
+    "split": "tune",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr13",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Помогает ли от головной боли?",
+    "expectedSection": "indications",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "'головная боль' is also listed as a side effect: a deliberate confusable case"
+  },
+  {
+    "id": "rr14",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Какую дозу принимать взрослым?",
+    "expectedSection": "dosing",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr15",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Какая максимальная суточная доза?",
+    "expectedSection": "dosing",
+    "answerable": true,
+    "lang": "ru",
+    "split": "tune",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr16",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Какие бывают побочные эффекты?",
+    "expectedSection": "side_effects",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr17",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Почему при высокой температуре и боли в горле нужно прекратить приём?",
+    "expectedSection": "special_warnings",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "agranulocytosis warning"
+  },
+  {
+    "id": "rr18",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Из чего состоит таблетка?",
+    "expectedSection": "composition",
+    "answerable": true,
+    "lang": "ru",
+    "split": "tune",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr19",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Как выглядят таблетки?",
+    "expectedSection": "form",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "'Описание' section has type form"
+  },
+  {
+    "id": "rr20",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Как препарат действует на организм?",
+    "expectedSection": "pharmacology",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "two sections have this type (pharmacokinetics and pharmacodynamics)"
+  },
+  {
+    "id": "rr21",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Можно ли вместе с гормональными контрацептивами?",
+    "expectedSection": "interactions",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr22",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Можно ли водить машину после приёма?",
+    "expectedSection": "pregnancy",
+    "answerable": true,
+    "lang": "ru",
+    "split": "tune",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "the driving paragraph sits inside 'Беременность и лактация' in the source layout"
+  },
+  {
+    "id": "rr23",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Кто производитель?",
+    "expectedSection": "manufacturer",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr24",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Принимать до еды или после еды?",
+    "expectedSection": "dosing",
+    "answerable": true,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    }
+  },
+  {
+    "id": "rr25",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Сколько стоит в аптеке?",
+    "expectedSection": null,
+    "answerable": false,
+    "lang": "ru",
+    "split": "tune",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "unanswerable: no price anywhere in the leaflet"
+  },
+  {
+    "id": "rr26",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Можно ли давать кошкам?",
+    "expectedSection": null,
+    "answerable": false,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "unanswerable: no animals in the leaflet"
+  },
+  {
+    "id": "rr27",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Какой курс доллара сегодня?",
+    "expectedSection": null,
+    "answerable": false,
+    "lang": "ru",
+    "split": "heldout",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "unanswerable and off topic"
+  },
+  {
+    "id": "rr28",
+    "variantId": "analgin-500-tab-bzmp",
+    "question": "Какие есть аналоги в Алматы?",
+    "expectedSection": null,
+    "answerable": false,
+    "lang": "ru",
+    "split": "tune",
+    "annotation": {
+      "by": "agent-draft from the real leaflet text",
+      "reviewed": false
+    },
+    "note": "unanswerable: the leaflet names no analogues"
+  }
+]

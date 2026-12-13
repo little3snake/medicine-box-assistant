@@ -1,5 +1,6 @@
 package kz.medbox.api;
 
+import kz.medbox.config.ModelProfile;
 import kz.medbox.core.Catalogue;
 import kz.medbox.core.Model.ExtractedFields;
 import kz.medbox.core.Model.Leaflet;
@@ -37,17 +38,22 @@ public class ApiController {
     private final ProductMatcher matcher;
     private final Retriever retriever;
     private final GeminiVisionClient vision;
+    private final ModelProfile profile;
 
-    public ApiController(Catalogue catalogue, ProductMatcher matcher, Retriever retriever, GeminiVisionClient vision) {
+    public ApiController(Catalogue catalogue, ProductMatcher matcher, Retriever retriever, GeminiVisionClient vision,
+                         ModelProfile profile) {
         this.catalogue = catalogue;
         this.matcher = matcher;
         this.retriever = retriever;
         this.vision = vision;
+        this.profile = profile;
     }
 
     @GetMapping("/health")
     public Map<String, Object> health() {
-        return Map.of("status", "ok", "variants", catalogue.all().size(), "visionConfigured", vision.configured());
+        String retrieval = "hybrid".equalsIgnoreCase(profile.retrieval()) && vision.configured() ? "hybrid" : "bm25";
+        return Map.of("status", "ok", "variants", catalogue.all().size(), "visionConfigured", vision.configured(),
+                "mode", profile.mode(), "model", profile.model(), "retrieval", retrieval);
     }
 
     /** List / search products (for the manual "choose your product" screen). */

@@ -88,6 +88,7 @@ private fun MedicineApp(model: MedicineViewModel) {
             localNetworkPermission.launch(LocalServerAccess.PERMISSION)
         }
     }
+    var pickSaved by rememberSaveable { mutableStateOf(false) }
     var showPackage by remember { mutableStateOf(false) }
     var editingPackage by remember { mutableStateOf<SavedMedicine?>(null) }
     var addPlace by remember { mutableStateOf(false) }
@@ -164,7 +165,6 @@ private fun MedicineApp(model: MedicineViewModel) {
             if (model.busy) {
                 item { Title("Подождите немного", model.progress) }
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                item { Text("Распознавание фото иногда занимает до нескольких минут. Можно отменить запрос.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 item { SecondaryAction("Отменить запрос", model::back) }
             } else {
                 if (model.demo) item { Label("Демо · учебные данные, API не вызывается") }
@@ -234,8 +234,8 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Title("Чат", "Выберите упаковку для вопроса по инструкции или напишите свой вопрос ниже.")
-                                    PrimaryAction("Выбрать из аптечки", { model.navigate(Page.CABINET) }, Icons.Outlined.Inventory2)
-                                    SecondaryAction("Найти лекарство", { model.navigate(Page.MANUAL) }, Icons.Outlined.Search)
+                                    PrimaryAction("Выбрать из аптечки", { pickSaved = true }, Icons.Outlined.Inventory2)
+                                    SecondaryAction("Найти лекарство", model::startChatSearch, Icons.Outlined.Search)
                                 }
                             }
                             generalQuestions.asReversed().forEach { question ->
@@ -250,7 +250,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                             item {
                                 Column {
                                     SelectedProduct(product)
-                                    TextButton(onClick = { model.navigate(Page.MANUAL) }) { Text("Сменить упаковку") }
+                                    TextButton(onClick = model::startChatSearch) { Text("Сменить упаковку") }
                                     TextButton(onClick = model::detachPackage) { Text("Убрать упаковку") }
                                 }
                             }
@@ -303,7 +303,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                                     Label(if (item.demo) "Демозапись" else "Сохранённая упаковка")
                                     SecondaryAction("Открыть упаковку", { model.openSaved(item) })
                                     if (allPlaces || query.isNotBlank()) Label(item.place)
-                                    Label(item.expiry?.let { "Годен до: $it" } ?: "Срок годности не указан")
+                                    Label(item.expiry?.let { "Годен до: ${formatExpiry(it)}" } ?: "Срок годности не указан")
                                     TextButton(onClick = { editingPackage = item; showPackage = true }) { Text("Изменить место или срок") }
                                     TextButton(onClick = { deleteItem = item }) { Text("Удалить из аптечки") }
                                 }
@@ -328,6 +328,28 @@ private fun MedicineApp(model: MedicineViewModel) {
                 if (model.page != Page.CHAT) item { Disclaimer() }
             }
         }
+    }
+    if (pickSaved) {
+        val saved = model.cabinetResults("", true)
+        AlertDialog(
+            onDismissRequest = { pickSaved = false },
+            title = { Text("Выбрать из аптечки") },
+            text = {
+                Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                    if (saved.isEmpty()) Text("В аптечках пока нет упаковок.")
+                    saved.forEach { item ->
+                        TextButton(onClick = { pickSaved = false; model.openSaved(item) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(item.product.label, fontSize = 16.sp)
+                                Label(item.place)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickSaved = false }) { Text("Закрыть") } },
+        )
     }
     if (showPackage) {
         PackageDialog(model.places, editingPackage?.place ?: model.selectedPlace, editingPackage?.expiry,
@@ -405,25 +427,49 @@ private fun MedicineApp(model: MedicineViewModel) {
     }
 }
 
+private val expiryFormat = java.time.format.DateTimeFormatter.ofPattern("dd-MM-uuuu")
+    .withResolverStyle(java.time.format.ResolverStyle.STRICT)
+
+private fun formatExpiry(iso: String): String =
+    runCatching { java.time.LocalDate.parse(iso).format(expiryFormat) }.getOrDefault(iso)
+
+private val expiryMask = androidx.compose.ui.text.input.VisualTransformation { input ->
+    val raw = input.text
+    val shown = raw.take(2) + (if (raw.length > 2) "-" + raw.drop(2).take(2) else "") +
+        (if (raw.length > 4) "-" + raw.drop(4) else "")
+    androidx.compose.ui.text.input.TransformedText(androidx.compose.ui.text.AnnotatedString(shown),
+        object : androidx.compose.ui.text.input.OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int =
+                offset + (if (offset >= 2 && raw.length > 2) 1 else 0) + (if (offset >= 4 && raw.length > 4) 1 else 0)
+            override fun transformedToOriginal(offset: Int): Int =
+                offset - (if (offset > 2) 1 else 0) - (if (offset > 5) 1 else 0)
+        })
+}
+
 @Composable private fun PackageDialog(
     places: List<String>, defaultPlace: String, defaultExpiry: String?, onDismiss: () -> Unit,
     onSave: (String, java.time.LocalDate?) -> Unit,
 ) {
     var place by rememberSaveable { mutableStateOf(defaultPlace) }
-    var expiry by rememberSaveable { mutableStateOf(defaultExpiry.orEmpty()) }
+    var expiry by rememberSaveable { mutableStateOf(defaultExpiry?.let(::formatExpiry).orEmpty().filter { it in '0'..'9' }) }
     var invalid by rememberSaveable { mutableStateOf(false) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Данные упаковки") },
         text = {
             Column {
                 PlacePicker(places, place, onSelect = { place = it })
-                Field("Годен до (ГГГГ-ММ-ДД, необязательно)", expiry) { expiry = it; invalid = false }
-                if (invalid) Text("Введите дату в формате ГГГГ-ММ-ДД, например 2027-05-31.")
+                OutlinedTextField(expiry, { expiry = it.filter { digit -> digit in '0'..'9' }.take(8); invalid = false },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    label = { Text("Годен до") }, placeholder = { Text("ДД-ММ-ГГГГ") },
+                    visualTransformation = expiryMask, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
+                if (invalid) Text("Введите дату полностью, например 31-05-2027.")
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val value = expiry.trim()
-                val date = runCatching { java.time.LocalDate.parse(value) }.getOrNull()
+                val date = runCatching { java.time.LocalDate.parse(value.chunked(2).let { it.take(2).joinToString("-") + "-" + it.drop(2).joinToString("") }, expiryFormat) }.getOrNull()
                 if (value.isNotEmpty() && date == null) invalid = true else onSave(place, date)
             }) { Text("Сохранить") }
         },
@@ -463,16 +509,23 @@ private fun MedicineApp(model: MedicineViewModel) {
         Text(text, Modifier.weight(1f), fontSize = 17.sp); icon?.let { Spacer(Modifier.width(10.dp)); Icon(it, null) }
     }
 }
+private fun formLabel(value: String): String = when (value) {
+    "таблетки, покрытые пленочной оболочкой" -> "Таблетки · в оболочке"
+    "таблетки" -> "Таблетки"
+    "суспензия для приема внутрь" -> "Суспензия · внутрь"
+    else -> value
+}
+
 @Composable private fun ChoiceField(label: String, options: List<String>, onSelect: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(label, Modifier.weight(1f), fontSize = 16.sp)
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(12.dp)) {
+            Text(formLabel(label), Modifier.weight(1f), fontSize = 16.sp)
             Icon(Icons.Outlined.ExpandMore, null)
         }
         DropdownMenu(expanded, { expanded = false }) {
             options.forEach { option ->
-                DropdownMenuItem(text = { Text(option) }, onClick = { expanded = false; onSelect(option) })
+                DropdownMenuItem(text = { Text(formLabel(option)) }, onClick = { expanded = false; onSelect(option) })
             }
         }
     }
@@ -502,7 +555,7 @@ private fun MedicineApp(model: MedicineViewModel) {
 @Composable private fun Field(label: String, text: String, onChange: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(label, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        OutlinedTextField(text, onChange, modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        OutlinedTextField(text, onChange, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = label },
             colors = inputColors(), shape = RoundedCornerShape(12.dp), maxLines = 3)
     }
 }

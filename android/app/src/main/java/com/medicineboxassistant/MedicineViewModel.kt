@@ -86,6 +86,13 @@ class MedicineViewModel(application: Application) : AndroidViewModel(application
         if (!busy) invalidateConfirmation()
     }
 
+    fun startChatSearch() {
+        if (busy) return
+        beginNew()
+        manualReturnPage = Page.CHAT
+        page = Page.MANUAL
+    }
+
     fun beginNew() { invalidateConfirmation(); identification = null; fields = PackageFields(); photo = null; page = Page.HOME }
     fun reportPhotoFailure() { retry = null; canRetry = false; fail("Не удалось открыть фото", "Выберите другое фото или введите название вручную.", page) }
 

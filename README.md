@@ -10,7 +10,9 @@ You photograph a medicine package. The app identifies the **exact** product (nam
 > **Status at code freeze (13 Dec) — read this first.**
 > - The catalogue has **6 variants: 1 real** (Анальгин 500 мг, Борисовский ЗМП) and **5 fictional** ones marked `"sample": true`. The proposal promised 40+ products and 40 photos; **that was not reached.** There is 1 own photo, plus 12 openly licensed Wikimedia Commons photos of 7 Russian-registered product names used as "not in catalogue" test inputs (`eval/photos_web/ATTRIBUTION.md`). Photo identification on these 13 photos was run once with `gemini-3.1-flash-lite` (13/13 with no wrong match, but 12 of 13 are "not in catalogue" cases, so it is a weak test; details and caveats in `eval/RESULTS.md`).
 > - The app refuses medical answers for sample variants by design.
-> - Retrieval was measured with BM25 only, on one real leaflet (`eval/RESULTS.md`). Hybrid retrieval (BM25 + embeddings) is implemented and unit-tested, but **was not measured against the live API**. Vision identification, answer quality and baselines were **not measured** on real data.
+> - Retrieval was measured with BM25 only, on one real leaflet (`eval/RESULTS.md`). Hybrid retrieval is implemented and unit-tested. Live hybrid retrieval, answer quality and the planned baselines remain unmeasured.
+
+In Russian chat, a symptom query checks recognized complaint terms against the indications sections of official leaflets for medicines in the selected cabinets. The choice list contains only matching records and shows leaflet sources. This is a limited text search. It does not check individual suitability, interactions or contraindications. See [the Android test report](docs/TEST_REPORT_RU.md) for recorded test runs and remaining checks.
 > - The proposal promised Russian and Kazakh. The 9 Dec decision narrowed the release to Russian; English is a later stage and is not implemented. See DECISIONS.md.
 
 ## Repository layout

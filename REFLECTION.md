@@ -2,8 +2,8 @@
 
 > **DRAFT, not final.** Sections 4-7 for Angelina were drafted by the coding agent *from Angelina's answers to three
 > questions and from the session facts*; she must read every sentence, change what is not true, and delete this note.
-> The fill-in lines were completed from Angelina's answers. Tatiana's parts are still hers to write. These
-> sections are examined personally at the defense.
+> Angelina's sections incorporate her answers. Tatiana's section is based on the project history. Both should review
+> their sections before the individual defense.
 
 ## 1. What the product is and what state it is in (facts)
 
@@ -14,10 +14,10 @@ What works: the backend runs, matching, retrieval and quote rules are covered by
 no network). Retrieval on one real leaflet was measured with BM25 only (`eval/RESULTS.md`).
 
 What the proposal promised and we did **not** deliver:
-- 40+ products and 40 photos. The catalogue has 1 real product and 5 fictional ones. There is 1 real photo.
+- 40+ products and 40 photos. The catalogue has 1 real product and 5 fictional ones. The photo evaluation used one team photo and 12 openly licensed out-of-catalogue images.
 - Kazakh. The release was narrowed to Russian on 9 Dec. We do not have a recorded instructor approval.
 - A measured baseline comparison (no documents / full leaflet in the prompt), a measured free-vs-paid comparison,
-  measured vision identification and measured answer quality. The code for the model switch exists; the runs do not.
+  measured answer quality. A limited vision run is documented in `eval/RESULTS.md`.
 - Hybrid retrieval is implemented and unit-tested but was not measured against the live API.
 
 ## 2. What we delegated to the agents (facts from the logs)
@@ -84,3 +84,11 @@ the code was read against the document two days before the freeze. Tests and the
 (a JRE used instead of a JDK, a class declared `final` and then subclassed). So I trust the agent with boilerplate and
 tests, and I do not trust a sentence of the form "done" without a test that fails when the thing is missing.
 Where it saved me time: writing code and tests that I would have written slowly myself.
+
+## 8. Android development and evaluation (Tatiana)
+
+Tatiana used Codex to implement the Compose screens, connect the Android client to the backend, and write and run regression checks. She reviewed the UI in the emulator and provided screenshots of failures. In one example, accepting a medicine during a cabinet add opened the chat and asked medical questions. The first fix covered the cabinet entry point, but the search tab could still open the chat. The follow-up guarded the transition and added an emulator test for that second path.
+
+Another correction concerned the general chat. An inventory listing after a symptom question made the saved medicine look like a recommendation. The implementation now uses the selected cabinets and explicit matches in the indications section, with a separate action for browsing the cabinet. This still needs wider testing on real leaflets and paraphrased or multi-symptom questions.
+
+For a future iteration, the team could agree on navigation outcomes and expected answers before implementation, then turn those cases into regression tests. The agent accelerated iterations and test setup, while emulator checks and verified leaflet data were necessary to establish whether the result worked.

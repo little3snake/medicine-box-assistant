@@ -5,6 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SymptomRoutingTest {
+    @Test fun matchesOnlyExplicitIndicationsForRecognizedComplaints() {
+        val indications = "Головная и зубная боль"
+        assertTrue(matchesIndications("Болит голова", indications))
+        assertFalse(matchesIndications("Понос, болит живот", indications))
+        assertFalse(matchesIndications("Болит голова и тошнит", indications))
+        assertFalse(matchesIndications("Голова не болит", indications))
+    }
+
     @Test fun distinguishesAnInventoryRequestFromASymptomQuestion() {
         assertTrue(isCabinetInventoryQuestion("Какие лекарства есть дома?"))
         assertFalse(isCabinetInventoryQuestion("Понос, сейчас начался, болит живот"))

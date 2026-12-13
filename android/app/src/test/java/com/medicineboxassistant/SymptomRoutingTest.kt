@@ -8,6 +8,7 @@ class SymptomRoutingTest {
     @Test fun matchesOnlyExplicitIndicationsForRecognizedComplaints() {
         val indications = "Головная и зубная боль"
         assertTrue(matchesIndications("Болит голова", indications))
+        assertTrue(matchesIndications("болит голова. да, похоже. как будто что-то давит", "в том числе головная, зубная боль"))
         assertFalse(matchesIndications("Понос, болит живот", indications))
         assertFalse(matchesIndications("Болит голова и тошнит", indications))
         assertFalse(matchesIndications("Голова не болит", indications))

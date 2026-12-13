@@ -111,30 +111,58 @@ private fun MedicineApp(model: MedicineViewModel) {
     var attachedContext by rememberSaveable { mutableStateOf("") }
     var indicationQuery by remember { mutableStateOf("") }
     var indicationMatches by remember { mutableStateOf(emptyMap<String, String>()) }
+    var catalogueMatches by remember { mutableStateOf(emptyList<Pair<MedicineProduct, String>>()) }
     var indicationStatus by remember { mutableStateOf("") }
     val indicationCandidates = model.cabinetResults("", true).filter {
         it.place in availablePlaces && !it.demo && !it.product.sample
     }
     LaunchedEffect(indicationQuery, indicationCandidates, model.server, model.demo, permissionRevision) {
         indicationMatches = emptyMap()
+        catalogueMatches = emptyList()
         if (indicationQuery.isBlank()) return@LaunchedEffect
-        if (indicationCandidates.isEmpty()) {
-            indicationStatus = "В выбранных аптечках нет лекарств с доступной официальной инструкцией."
+        if (model.demo) {
+            indicationStatus = "Поиск по инструкциям доступен при подключении к серверу."
             return@LaunchedEffect
         }
         indicationStatus = "Проверяю разделы показаний…"
         val matches = mutableMapOf<String, String>()
         var failed = false
         val api = MedboxApi(model.server)
-        for (id in indicationCandidates.map { it.product.id }.distinct()) {
+        suspend fun matchSource(id: String): String? {
             try {
                 val leaflet = api.leaflet(id)
                 val indications = leaflet.sections.firstOrNull {
                     it.title.trim().equals("Показания к применению", ignoreCase = true)
                 }
-                if (leaflet.sourceUrl.startsWith("https://") &&
-                    indications != null && matchesIndications(indicationQuery, indications.text)) {
-                    matches[id] = leaflet.sourceUrl
+                if (!leaflet.sourceUrl.startsWith("https://") || indications == null) return null
+                if (matchesIndications(indicationQuery, indications.text)) return leaflet.sourceUrl
+
+                // The answer endpoint retrieves and validates quotes. Accept evidence only
+                // from this package's indications, even if another section ranked higher.
+                val response = api.ask(id,
+                    "Упоминается ли описанная жалоба в показаниях? " +
+                        "Найди дословное подтверждение в разделе «Показания к применению». " +
+                        "Описание жалобы: ${indicationQuery.take(1000)}")
+                if (response.status == "ANSWERED" && response.quotes.isNotEmpty() &&
+                    response.quotes.all { quote ->
+                        quote.section.trim().equals(indications.title.trim(), ignoreCase = true) &&
+                            quote.sourceUrl == leaflet.sourceUrl && quote.text.isNotBlank() &&
+                            indications.text.contains(quote.text)
+                    }) return leaflet.sourceUrl
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failed = true
+            }
+            return null
+        }
+        val cabinetIds = indicationCandidates.map { it.product.id }.toSet()
+        for (id in cabinetIds) matchSource(id)?.let { matches[id] = it }
+        if (matches.isEmpty()) {
+            indicationStatus = "Проверяю инструкции в каталоге…"
+            try {
+                catalogueMatches = api.catalogue().filter { !it.sample && it.id !in cabinetIds }.mapNotNull { product ->
+                    matchSource(product.id)?.let { product to it }
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
@@ -144,8 +172,10 @@ private fun MedicineApp(model: MedicineViewModel) {
         }
         indicationMatches = matches
         indicationStatus = when {
-            failed -> "Часть инструкций не удалось проверить."
-            matches.isEmpty() -> "В проверенных инструкциях выбранных аптечек совпадений не найдено."
+            failed && matches.isEmpty() && catalogueMatches.isEmpty() -> "Не удалось завершить поиск по инструкциям. Проверьте подключение к серверу."
+            failed -> "Показаны совпадения из доступных инструкций. Поиск выполнен не по всем записям."
+            catalogueMatches.isNotEmpty() -> "В аптечках совпадений нет. Ниже — препараты из каталога, в показаниях которых упоминаются эти симптомы."
+            matches.isEmpty() -> "В инструкциях аптечки и каталога совпадений нет. Обсудите симптомы с врачом."
             else -> "Нашла упоминание в показаниях. Пригодность препарата уточните у врача или фармацевта."
         }
     }
@@ -154,9 +184,11 @@ private fun MedicineApp(model: MedicineViewModel) {
         if (question.isEmpty()) return
         val previousQuestion = generalQuestions.lastOrNull().orEmpty()
         val context = if (followUp) "$previousQuestion. $question" else question
+        val cannotKeepFluids = reportsDifficultyKeepingFluids(clarification, question, followUp)
         generalContext = context
         indicationQuery = ""
         indicationMatches = emptyMap()
+        catalogueMatches = emptyList()
         indicationStatus = ""
         clarification = ""
         clarificationInput = ""
@@ -165,6 +197,8 @@ private fun MedicineApp(model: MedicineViewModel) {
             context.contains("если", ignoreCase = true) &&
                 hasUrgentSymptom(context.substringAfterLast("если", "").trim()) ->
                 "Если это происходит сейчас, вызовите скорую. В Казахстане можно позвонить по номеру 103 или 112."
+            cannotKeepFluids ->
+                "Если не получается пить или удерживать жидкость, обратитесь за срочной медицинской помощью. Это может привести к обезвоживанию."
             else -> {
                 clarification = if (followUp) "" else symptomClarification(question)
                 clarification.ifEmpty {
@@ -369,6 +403,10 @@ private fun MedicineApp(model: MedicineViewModel) {
                                         } else if (index == generalQuestions.lastIndex && indicationQuery.isNotBlank()) {
                                             Label(indicationStatus)
                                             indicationMatches.values.distinct().forEach { SourceLink(it) }
+                                            catalogueMatches.forEach { (product, source) ->
+                                                Text(product.label)
+                                                SourceLink(source)
+                                            }
                                             if (indicationMatches.isNotEmpty()) {
                                             PrimaryAction("Выбрать лекарство", {
                                                 pickFromAvailablePlaces = true
@@ -571,7 +609,7 @@ private fun MedicineApp(model: MedicineViewModel) {
 
 internal fun matchesIndications(question: String, indications: String): Boolean {
     val complaintTerms = listOf(
-        "головн\\p{L}* (?:и зубн\\p{L}* )?бол\\p{L}*|болит голов\\p{L}*|давит в висках",
+        "головн\\p{L}*(?:(?:,\\s*|\\s+и\\s+)зубн\\p{L}*)?\\s+бол\\p{L}*|болит голов\\p{L}*|давит в висках",
         "зубн\\p{L}* бол\\p{L}*|болит зуб\\p{L}*",
         "диаре\\p{L}*|понос",
         "бол\\p{L}* в живот\\p{L}*|болит живот",
@@ -590,6 +628,16 @@ internal fun isCabinetInventoryQuestion(question: String): Boolean =
     Regex("(?iu)^какие\\s+(?:лекарства|препараты)\\s+(?:у меня\\s+)?есть\\s+(?:дома|в\\s+(?:моей\\s+)?аптечке)[?!.\\s]*$")
         .matches(question.trim())
 
+private const val FLUID_QUESTION = "Как давно это началось? Получается ли пить и удерживать жидкость?"
+
+internal fun reportsDifficultyKeepingFluids(prompt: String, answer: String, followUp: Boolean): Boolean {
+    val text = answer.lowercase().replace('ё', 'е')
+    val explicit = Regex("(?:не могу|не получается|не удается)\\s+(?:даже\\s+)?(?:пить|удерживать жидкость)")
+    val shortReply = Regex("(?:^|[,;.]\\s*)(?:нет|не могу|не получается|не удается)[.!?\\s]*$")
+    return explicit.containsMatchIn(text) ||
+        (followUp && prompt == FLUID_QUESTION && shortReply.containsMatchIn(text))
+}
+
 internal fun symptomClarification(question: String): String {
     val text = question.lowercase()
     if (Regex("постепенн.{0,30}(как обычно|как раньше)|(как обычно|как раньше).{0,30}постепенн").containsMatchIn(text)) return ""
@@ -605,7 +653,7 @@ internal fun symptomClarification(question: String): String {
         Regex("зуб").containsMatchIn(text) ->
             "Есть ли отёк лица или челюсти? Трудно ли глотать?"
         Regex("тошн|рвот|вырвало|диаре|понос").containsMatchIn(text) ->
-            "Как давно это началось? Получается ли пить и удерживать жидкость?"
+            FLUID_QUESTION
         Regex("сыпь|сыпало|зуд|от[её]к").containsMatchIn(text) ->
             "Есть ли отёк губ, языка или горла? Трудно ли дышать?"
         Regex("кашел|кашля|кашл|горло|температур|лихорад").containsMatchIn(text) ->

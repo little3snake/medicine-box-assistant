@@ -41,11 +41,18 @@ class MedboxApi(private val baseUrl: String) {
     }
 
     suspend fun product(id: String): MedicineProduct = withContext(Dispatchers.IO) {
-        val product = request("/api/products/${pathId(id)}").getJSONObject("variant")
+        parseProduct(request("/api/products/${pathId(id)}").getJSONObject("variant"))
+    }
+
+    suspend fun catalogue(): List<MedicineProduct> = withContext(Dispatchers.IO) {
+        val products = JSONArray(requestText("/api/products"))
+        (0 until products.length()).map { parseProduct(products.getJSONObject(it)) }
+    }
+
+    private fun parseProduct(product: JSONObject): MedicineProduct =
         MedicineProduct(product.getString("id"), product.getString("tradeName"),
             product.optString("strength"), product.optString("form"),
             product.optString("manufacturer"), product.optBoolean("sample"))
-    }
 
     suspend fun leaflet(id: String): MedicineLeaflet = withContext(Dispatchers.IO) {
         val result = request("/api/products/${pathId(id)}/leaflet?lang=ru")
@@ -99,7 +106,10 @@ class MedboxApi(private val baseUrl: String) {
         return id
     }
 
-    private fun request(path: String, body: ByteArray? = null, contentType: String = "application/json"): JSONObject {
+    private fun request(path: String, body: ByteArray? = null, contentType: String = "application/json"): JSONObject =
+        JSONObject(requestText(path, body, contentType))
+
+    private fun requestText(path: String, body: ByteArray? = null, contentType: String = "application/json"): String {
         val connection = URL(baseUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 10_000
@@ -134,7 +144,7 @@ class MedboxApi(private val baseUrl: String) {
                     text.append(buffer, 0, read)
                     read = reader.read(buffer)
                 }
-                JSONObject(text.toString())
+                text.toString()
             }
         } finally { connection.disconnect() }
     }

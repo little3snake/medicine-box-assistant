@@ -1,8 +1,12 @@
 package kz.medbox.core;
 
 import kz.medbox.core.Model.ExtractedFields;
+import kz.medbox.core.Model.Leaflet;
 import kz.medbox.core.Model.MatchResult;
+import kz.medbox.core.Model.Variant;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -82,5 +86,53 @@ class ProductMatcherTest {
         MatchResult r = m(null, null, null, null);
         assertTrue(r.needsClarification());
         assertTrue(r.candidates().isEmpty());
+    }
+
+    // --- manufacturer rules (safety: a confident wrong match is the worst error) ---
+
+    @Test
+    void sameProductFromAnotherManufacturerIsNeverConfident() {
+        // Name, strength and form agree with para-500, but the manufacturer is not in the catalogue.
+        // Without a manufacturer check the score is about 0.9 with no close competitor, i.e. a confident wrong leaflet.
+        MatchResult r = m("Парацетамол-Образец", "500 мг", "таблетки", "Совсем Другая Компания");
+        assertTrue(r.needsClarification());
+        assertTrue(r.reasons().contains("MANUFACTURER_MISMATCH"), r.reasons().toString());
+    }
+
+    @Test
+    void legalFormAndCountryAreIgnoredInManufacturer() {
+        MatchResult r = m("Парацетамол-Образец", "500 мг", "таблетки", "ТОО «Образец Фарм», Казахстан");
+        assertEquals("para-500", r.candidates().get(0).variantId());
+        assertFalse(r.needsClarification(), r.reasons().toString());
+    }
+
+    @Test
+    void unreadManufacturerDoesNotBlockAMatch() {
+        MatchResult r = m("Парацетамол-Образец", "500 мг", "таблетки", null);
+        assertFalse(r.needsClarification(), r.reasons().toString());
+        assertFalse(r.reasons().contains("MANUFACTURER_MISMATCH"));
+    }
+
+    @Test
+    void sharedWordsAreCountedAgainstTheShorterName() {
+        MatchResult r = m("Парацетамол-Образец", "500 мг", "таблетки", "Образец");
+        assertFalse(r.needsClarification(), r.reasons().toString());
+    }
+
+    private static ProductMatcher analginMatcher(List<String> aliases) {
+        Variant v = new Variant("analgin", "Анальгин", "метамизол натрия", "500 мг", "таблетки",
+                "Борисовский завод медицинских препаратов", "РК-ЛС-5№011176", "analgin", false, aliases);
+        return new ProductMatcher(new Catalogue(List.of(v), List.<Leaflet>of()));
+    }
+
+    @Test
+    void brandPrintedOnPackageMatchesThroughAlias() {
+        ExtractedFields f = new ExtractedFields("Анальгин", "500 мг", "таблетки", "Borimed");
+        MatchResult withAlias = analginMatcher(List.of("Borimed", "Боримед")).match(f);
+        assertFalse(withAlias.needsClarification(), withAlias.reasons().toString());
+        // Same photo without the alias: safe but asks the user (the first real photo behaved like this).
+        MatchResult without = analginMatcher(List.of()).match(f);
+        assertTrue(without.needsClarification());
+        assertTrue(without.reasons().contains("MANUFACTURER_MISMATCH"));
     }
 }

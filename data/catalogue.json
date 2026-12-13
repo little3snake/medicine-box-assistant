@@ -63,6 +63,7 @@
     "manufacturer": "Борисовский завод медицинских препаратов",
     "registrationNumber": "РК-ЛС-5№011176",
     "lookAlikeGroup": "analgin",
-    "sample": false
+    "sample": false,
+    "manufacturerAliases": ["Borimed"]
   }
 ]

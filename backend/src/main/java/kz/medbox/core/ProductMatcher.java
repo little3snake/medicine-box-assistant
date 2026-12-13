@@ -23,6 +23,11 @@ import java.util.Map;
  * Otherwise needsClarification = true and the app must ask the user.
  * Reason: a wrong confident match is the main safety metric in our proposal,
  * so we prefer asking over guessing (look-alike products differ only in strength or form).
+ *
+ * Manufacturer: a manufacturer that WAS read must agree with the top candidate's manufacturer or one of its
+ * aliases (legal forms, countries and generic words ignored); otherwise MANUFACTURER_MISMATCH. The same name,
+ * strength and form from a manufacturer that is not in the catalogue would otherwise score about 0.9 and the wrong
+ * leaflet would be shown. An unread manufacturer does not block a match.
  */
 public final class ProductMatcher {
 
@@ -31,6 +36,8 @@ public final class ProductMatcher {
     public static final double MIN_MARGIN = 0.10;
     public static final double MIN_CANDIDATE_SCORE = 0.35;
     public static final double MIN_NAME_SIMILARITY = 0.6;
+    /** Below this manufacturer similarity to the top candidate the match is never confident. Starting value, not tuned. */
+    public static final double MIN_MANUFACTURER_SIMILARITY = 0.6;
     public static final int MAX_CANDIDATES = 5;
 
     private final Catalogue catalogue;
@@ -52,7 +59,7 @@ public final class ProductMatcher {
             if (name < MIN_NAME_SIMILARITY) continue; // different product entirely
             double s = strength.isEmpty() ? 0.0 : (strength.equals(TextNorm.normStrength(v.strength())) ? 1.0 : 0.0);
             double fo = form.isEmpty() ? 0.0 : (form.equals(TextNorm.normForm(v.form())) ? 1.0 : 0.0);
-            double m = isBlank(f.manufacturer()) ? 0.0 : TextNorm.nameSimilarity(f.manufacturer(), v.manufacturer());
+            double m = isBlank(f.manufacturer()) ? 0.0 : manufacturerScore(f.manufacturer(), v);
             double total = W_NAME * name + W_STRENGTH * s + W_FORM * fo + W_MANUFACTURER * m;
             if (total >= MIN_CANDIDATE_SCORE) {
                 scored.add(new Candidate(v.id(), Catalogue.label(v), round(total),
@@ -73,8 +80,28 @@ public final class ProductMatcher {
             else if (best.breakdown().strength() < 1.0) reasons.add("STRENGTH_MISMATCH");
             if (form.isEmpty()) reasons.add("FORM_NOT_READ");
             else if (best.breakdown().form() < 1.0) reasons.add("FORM_MISMATCH");
+            if (!isBlank(f.manufacturer())) {
+                Variant top0 = catalogue.get(best.variantId()).orElse(null);
+                if (top0 != null && manufacturerAgreement(f.manufacturer(), top0) < MIN_MANUFACTURER_SIMILARITY) {
+                    reasons.add("MANUFACTURER_MISMATCH");
+                }
+            }
         }
         return new MatchResult(f, normalized, List.copyOf(top), !reasons.isEmpty(), reasons);
+    }
+
+    /** Manufacturer part of the score: best raw similarity to the legal name or any alias. */
+    private static double manufacturerScore(String extracted, Variant v) {
+        double best = TextNorm.nameSimilarity(extracted, v.manufacturer());
+        for (String alias : v.manufacturerAliases()) best = Math.max(best, TextNorm.nameSimilarity(extracted, alias));
+        return best;
+    }
+
+    /** Does the printed manufacturer name the same company? Used for the MANUFACTURER_MISMATCH gate. */
+    private static double manufacturerAgreement(String extracted, Variant v) {
+        double best = TextNorm.manufacturerSimilarity(extracted, v.manufacturer());
+        for (String alias : v.manufacturerAliases()) best = Math.max(best, TextNorm.manufacturerSimilarity(extracted, alias));
+        return best;
     }
 
     /** Trade name similarity; INN (generic name) counts less, because many brands share one INN. */

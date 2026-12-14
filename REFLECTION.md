@@ -11,14 +11,14 @@ Medicine Box Assistant: photo → exact product → official leaflet → answers
 Backend: Angelina. Android app and the answer module (`/ask`, `/card`): Tatiana.
 
 What works: the backend runs, matching, retrieval and quote rules are covered by unit tests (all pass with fakes,
-no network). Retrieval on one real leaflet was measured with BM25 only (`eval/RESULTS.md`).
+no network). Retrieval on one real leaflet was measured with both BM25 and hybrid search (`eval/RESULTS.md`).
 
 What the proposal promised and we did **not** deliver:
 - 40+ products and 40 photos. The catalogue has 1 real product and 5 fictional ones. The photo evaluation used one team photo and 12 openly licensed out-of-catalogue images.
 - Kazakh. The release was narrowed to Russian on 9 Dec. We do not have a recorded instructor approval.
 - A measured baseline comparison (no documents / full leaflet in the prompt), a measured free-vs-paid comparison,
   measured answer quality. A limited vision run is documented in `eval/RESULTS.md`.
-- Hybrid retrieval is implemented and unit-tested but was not measured against the live API.
+- Hybrid retrieval was measured through the live API on 28 cases from one real leaflet. The held-out answerable results matched BM25. The ground truth awaits human review.
 
 ## 2. What we delegated to the agents (facts from the logs)
 
@@ -56,8 +56,7 @@ What I did myself, and what I did not:
   clarification question), the hybrid `Retriever` (BM25 and embedding ranks combined by Reciprocal Rank Fusion, with a
   minimum cosine so that "nothing found" is still possible) and `ModelProfile` with the free/paid configuration.
 - I did **not** run `mvn test` or the evaluation myself, and I have **not** reviewed the expected answers of the 28
-  retrieval cases yet (the agent wrote them from the leaflet; they are marked `reviewed: false`). **[Change this line if
-  you do these before the defense.]**
+  retrieval cases yet (the agent wrote them from the leaflet; they are marked `reviewed: false`).
 - Decisions I made during the session: use the existing backend and Android work instead of starting again; use the
   Gemini free tier; keep the repo-local git identity and leave the global one alone; keep the MedElement leaflet for now
   and disclose the licence problem; push the new branch only and tag `v1.0` after Tatiana agrees; push myself instead of

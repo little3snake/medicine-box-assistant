@@ -9,7 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.NoSuchElementException;
 
 @RestController
-@RequestMapping("/api/products/{id}")
+@RequestMapping("/api")
 public final class AnswerController {
     private final ObjectProvider<Catalogue> catalogues;
     private final ObjectProvider<Retriever> retrievers;
@@ -22,12 +22,24 @@ public final class AnswerController {
         this.gateway = gateway;
     }
 
-    @PostMapping("/ask")
+    @PostMapping("/products/{id}/ask")
     public AnswerModel.Answer ask(@PathVariable String id, @RequestBody AnswerModel.Question request) throws Exception {
         return service().ask(id, request);
     }
 
-    @GetMapping("/card")
+    @PostMapping("/symptom-triage")
+    public java.util.Map<String, GeminiAnswerClient.Triage> triage(@RequestBody AnswerModel.Question request) throws Exception {
+        if (request.question() == null || request.question().isBlank() || request.question().length() > 2000) {
+            throw new IllegalArgumentException("Invalid symptom description");
+        }
+        try {
+            return java.util.Map.of("status", gateway.triage(request.question()));
+        } catch (IllegalArgumentException invalidModelResponse) {
+            throw new IllegalStateException("Invalid triage response", invalidModelResponse);
+        }
+    }
+
+    @GetMapping("/products/{id}/card")
     public AnswerModel.Card card(@PathVariable String id, @RequestParam(defaultValue = "ru") String lang) {
         return service().card(id, lang);
     }

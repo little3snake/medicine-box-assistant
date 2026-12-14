@@ -68,6 +68,27 @@ public class ApiController {
                 .filter(form -> form != null && !form.isBlank()).distinct().sorted().toList());
     }
 
+    public record Indication(String passageId, String title, String text, String sourceUrl) {}
+
+    @GetMapping(value = "/indications-index.json", produces = "application/json")
+    public Map<String, List<Indication>> indicationsIndex() {
+        Map<String, List<Indication>> index = new java.util.LinkedHashMap<>();
+        for (Variant variant : catalogue.all()) {
+            if (variant.sample()) continue;
+            catalogue.leaflet(variant.id(), "ru")
+                    .filter(leaflet -> leaflet.sourceUrl() != null && leaflet.sourceUrl().startsWith("https://"))
+                    .ifPresent(leaflet -> {
+                        List<Indication> entries = leaflet.sections().stream()
+                                .filter(section -> "indications".equals(section.type()))
+                                .filter(section -> section.text() != null && !section.text().isBlank())
+                                .map(section -> new Indication(section.passageId(), section.title(), section.text(), leaflet.sourceUrl()))
+                                .toList();
+                        if (!entries.isEmpty()) index.put(variant.id(), entries);
+                    });
+        }
+        return index;
+    }
+
     @GetMapping("/products/{id}")
     public Map<String, Object> product(@PathVariable String id) {
         Variant v = catalogue.get(id).orElseThrow(() -> new NoSuchElementException("Unknown product: " + id));

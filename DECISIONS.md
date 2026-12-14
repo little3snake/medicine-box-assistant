@@ -343,3 +343,10 @@ rules needing tests): a keyword pre-filter returning a fixed, non-model message 
 
 **Operational mistakes by the coding agent:** `pkill -f` patterns matched its own shell and killed it (twice); several
 parallel vision calls triggered the quota errors; a script's output was lost to buffering. No effect on the data.
+# Проверка срочности перед поиском
+
+Android вызывает `POST /api/symptom-triage` с контекстом жалобы перед поиском по показаниям. Gemini возвращает один из трёх статусов. Интерфейс использует заранее заданные ответы. Явные опасные признаки по-прежнему обрабатываются локально.
+
+При явном сообщении о сильной боли, подозрении на перелом или неясной срочности после уточнений чат останавливает поиск по показаниям. В пределах одной жалобы допускается до трёх уточняющих реплик. Повтор вопроса модели завершает этап уточнений.
+
+`GET /api/indications-index.json` строится из загруженных русских инструкций. Индекс включает разделы показаний реальных упаковок с идентификатором фрагмента, текстом и ссылкой. Android сопоставляет результаты с сохранёнными ID упаковок и сверяет цитаты RAG с индексом.

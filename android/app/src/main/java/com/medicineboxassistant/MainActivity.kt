@@ -106,6 +106,8 @@ private fun MedicineApp(model: MedicineViewModel) {
     var generalQuestions by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var generalAnswers by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var clarification by rememberSaveable { mutableStateOf("") }
+    var clarificationCount by rememberSaveable { mutableIntStateOf(0) }
+    var lastModelQuestion by rememberSaveable { mutableStateOf("") }
     var clarificationInput by rememberSaveable { mutableStateOf("") }
     var generalContext by rememberSaveable { mutableStateOf("") }
     var attachedContext by rememberSaveable { mutableStateOf("") }
@@ -128,14 +130,57 @@ private fun MedicineApp(model: MedicineViewModel) {
         val matches = mutableMapOf<String, String>()
         var failed = false
         val api = MedboxApi(model.server)
+        indicationStatus = "Проверяю, нужна ли срочная помощь…"
+        val triage = try {
+            api.symptomTriage(indicationQuery)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        when (triage) {
+            "URGENT" -> {
+                indicationStatus = "Обратитесь за срочной медицинской помощью."
+                return@LaunchedEffect
+            }
+            "CLARIFY" -> {
+                val nextQuestion = if (Regex("головн.{0,8} бол|болит голов|голов[ауе] болит")
+                        .containsMatchIn(indicationQuery.lowercase())) {
+                    "Боль сразу стала очень сильной или усиливалась постепенно?"
+                } else {
+                    "Симптомы мешают вам заниматься обычными делами?"
+                }
+                if (clarificationCount < 3 && nextQuestion != lastModelQuestion) {
+                    indicationStatus = ""
+                    clarification = nextQuestion
+                    lastModelQuestion = nextQuestion
+                    clarificationCount++
+                    return@LaunchedEffect
+                }
+                indicationStatus = "По описанию срочность осталась неясной. Свяжитесь с врачом для оценки состояния."
+                return@LaunchedEffect
+            }
+            "CONTINUE" -> indicationStatus = "Проверяю разделы показаний…"
+            else -> {
+                indicationStatus = "Не удалось оценить срочность. Если вас беспокоит состояние, обратитесь за медицинской помощью."
+                return@LaunchedEffect
+            }
+        }
+        val index = try {
+            api.indicationsIndex()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            indicationStatus = "Индекс показаний недоступен. Проверьте подключение и версию сервера."
+            return@LaunchedEffect
+        }
         suspend fun matchSource(id: String): String? {
             try {
-                val leaflet = api.leaflet(id)
-                val indications = leaflet.sections.firstOrNull {
-                    it.title.trim().equals("Показания к применению", ignoreCase = true)
+                val indications = index[id].orEmpty()
+                if (indications.isEmpty()) return null
+                if (matchesIndications(indicationQuery, indications.joinToString("\n") { it.text })) {
+                    return indications.first().sourceUrl
                 }
-                if (!leaflet.sourceUrl.startsWith("https://") || indications == null) return null
-                if (matchesIndications(indicationQuery, indications.text)) return leaflet.sourceUrl
 
                 // The answer endpoint retrieves and validates quotes. Accept evidence only
                 // from this package's indications, even if another section ranked higher.
@@ -145,10 +190,11 @@ private fun MedicineApp(model: MedicineViewModel) {
                         "Описание жалобы: ${indicationQuery.take(1000)}")
                 if (response.status == "ANSWERED" && response.quotes.isNotEmpty() &&
                     response.quotes.all { quote ->
-                        quote.section.trim().equals(indications.title.trim(), ignoreCase = true) &&
-                            quote.sourceUrl == leaflet.sourceUrl && quote.text.isNotBlank() &&
-                            indications.text.contains(quote.text)
-                    }) return leaflet.sourceUrl
+                        quote.text.isNotBlank() && indications.any { entry ->
+                            entry.passageId == quote.passageId && entry.sourceUrl == quote.sourceUrl &&
+                                entry.text.contains(quote.text)
+                        }
+                    }) return response.quotes.first().sourceUrl
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -175,15 +221,21 @@ private fun MedicineApp(model: MedicineViewModel) {
             failed && matches.isEmpty() && catalogueMatches.isEmpty() -> "Не удалось завершить поиск по инструкциям. Проверьте подключение к серверу."
             failed -> "Показаны совпадения из доступных инструкций. Поиск выполнен не по всем записям."
             catalogueMatches.isNotEmpty() -> "В аптечках совпадений нет. Ниже — препараты из каталога, в показаниях которых упоминаются эти симптомы."
-            matches.isEmpty() -> "В инструкциях аптечки и каталога совпадений нет. Обсудите симптомы с врачом."
+            matches.isEmpty() -> "В инструкциях аптечки и каталога совпадений нет. Если симптомы сохраняются или усиливаются, обратитесь к врачу."
             else -> "Нашла упоминание в показаниях. Пригодность препарата уточните у врача или фармацевта."
         }
     }
     fun sendGeneral(text: String, followUp: Boolean = false) {
         val question = text.trim()
         if (question.isEmpty()) return
-        val previousQuestion = generalQuestions.lastOrNull().orEmpty()
-        val context = if (followUp) "$previousQuestion. $question" else question
+        if (followUp && clarification.isNotBlank() && generalAnswers.isNotEmpty()) {
+            generalAnswers = ArrayList(generalAnswers.dropLast(1) + clarification)
+        }
+        if (!followUp) {
+            clarificationCount = 0
+            lastModelQuestion = ""
+        }
+        val context = if (followUp && generalContext.isNotBlank()) "$generalContext. $question" else question
         val cannotKeepFluids = reportsDifficultyKeepingFluids(clarification, question, followUp)
         generalContext = context
         indicationQuery = ""
@@ -197,10 +249,15 @@ private fun MedicineApp(model: MedicineViewModel) {
             context.contains("если", ignoreCase = true) &&
                 hasUrgentSymptom(context.substringAfterLast("если", "").trim()) ->
                 "Если это происходит сейчас, вызовите скорую. В Казахстане можно позвонить по номеру 103 или 112."
+            reportsSuspectedFracture(context) ->
+                "Если подозреваете перелом, обратитесь за медицинской помощью как можно скорее. До осмотра не нагружайте повреждённую конечность."
+            reportsSeverePain(context) ->
+                "При такой сильной боли обратитесь за медицинской оценкой как можно скорее."
             cannotKeepFluids ->
                 "Если не получается пить или удерживать жидкость, обратитесь за срочной медицинской помощью. Это может привести к обезвоживанию."
             else -> {
                 clarification = if (followUp) "" else symptomClarification(question)
+                if (clarification.isNotEmpty()) clarificationCount++
                 clarification.ifEmpty {
                     if (!followUp && isCabinetInventoryQuestion(question)) {
                         val inventory = model.cabinetResults("", true)
@@ -215,7 +272,7 @@ private fun MedicineApp(model: MedicineViewModel) {
                         }
                     } else {
                         indicationQuery = context
-                        "Проверю, упоминаются ли эти симптомы в показаниях лекарств из выбранных аптечек."
+                        "Учитываю ваше описание."
                     }
                 }
             }
@@ -272,7 +329,10 @@ private fun MedicineApp(model: MedicineViewModel) {
                     QuestionComposer(
                         question = if (model.confirmed) model.question else generalQuestion,
                         onChange = { if (model.confirmed) model.question = it.take(2000) else generalQuestion = it.take(500) },
-                        onSend = { if (model.confirmed) model.ask() else sendGeneral(generalQuestion) },
+                        onSend = {
+                            if (model.confirmed) model.ask()
+                            else sendGeneral(generalQuestion, followUp = clarification.isNotBlank())
+                        },
                         onSuggestion = if (model.confirmed) { text -> model.ask(text) } else null,
                         busy = model.busy,
                         cabinetContext = if (model.confirmed) null else when (availablePlaces.size) {
@@ -295,8 +355,8 @@ private fun MedicineApp(model: MedicineViewModel) {
         } else {
         val listState = rememberLazyListState()
         LaunchedEffect(model.page) { listState.scrollToItem(0) }
-        LaunchedEffect(model.page, model.entries, generalQuestions) {
-            if (model.page == Page.CHAT && (model.entries.isNotEmpty() || !model.confirmed && generalQuestions.isNotEmpty())) {
+        LaunchedEffect(model.page, model.confirmed, model.entries, generalQuestions, indicationMatches, catalogueMatches) {
+            if (model.page == Page.CHAT && (model.entries.isNotEmpty() || generalQuestions.isNotEmpty())) {
                 androidx.compose.runtime.withFrameNanos { }
                 val lastIndex = listState.layoutInfo.totalItemsCount - 1
                 if (lastIndex >= 0) listState.scrollToItem(lastIndex)
@@ -390,34 +450,43 @@ private fun MedicineApp(model: MedicineViewModel) {
                                     }, Icons.Outlined.Search)
                                 }
                             }
+                        }
                             generalQuestions.forEachIndexed { index, question ->
                                 item {
                                     val answer = generalAnswers.getOrNull(index).orEmpty()
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Exchange(ChatEntry(question, MedicineAnswer("GENERAL",
                                             answer, emptyList())))
-                                        if (index == generalQuestions.lastIndex && clarification.isNotEmpty()) {
+                                        if (!model.confirmed && index == generalQuestions.lastIndex && clarification.isNotEmpty()) {
+                                            if (clarification != answer) Text(clarification)
                                             Field("Ваше уточнение", clarificationInput) { clarificationInput = it.take(500) }
                                             PrimaryAction("Ответить", { sendGeneral(clarificationInput, followUp = true) },
                                                 enabled = clarificationInput.isNotBlank())
-                                        } else if (index == generalQuestions.lastIndex && indicationQuery.isNotBlank()) {
-                                            Label(indicationStatus)
+                                        }
+                                    }
+                                }
+                            }
+                            if (!model.confirmed && indicationQuery.isNotBlank()) item(key = "indication-results") {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            indicationCandidates.filter { it.product.id in indicationMatches }
+                                                .distinctBy { it.product.id }.forEach { saved ->
+                                                    PrimaryAction(
+                                                        "Как применяют: ${saved.product.name} ${saved.product.strength}",
+                                                        {
+                                                            attachedContext = generalContext
+                                                            model.attachSavedToChat(saved)
+                                                        },
+                                                        Icons.Outlined.MenuBook,
+                                                    )
+                                                }
                                             indicationMatches.values.distinct().forEach { SourceLink(it) }
                                             catalogueMatches.forEach { (product, source) ->
                                                 Text(product.label)
                                                 SourceLink(source)
                                             }
-                                            if (indicationMatches.isNotEmpty()) {
-                                            PrimaryAction("Выбрать лекарство", {
-                                                pickFromAvailablePlaces = true
-                                                pickSaved = true
-                                            }, Icons.Outlined.Inventory2)
-                                            }
-                                        }
-                                    }
+                                    Label(indicationStatus)
                                 }
                             }
-                        }
                         if (product != null && model.confirmed) {
                             item {
                                 Column {
@@ -607,7 +676,28 @@ private fun MedicineApp(model: MedicineViewModel) {
         dismissButton = { TextButton(onClick = { deleteItem = null }) { Text("Отмена") } }) }
 }
 
+internal fun reportsSeverePain(question: String): Boolean {
+    val severePain = Regex("очень\\s+сильно\\s+болит|болит\\s+очень\\s+сильно|(?:очень сильная|невыносимая)\\s+боль|боль\\s+(?:очень сильная|невыносимая)")
+    val text = question.lowercase()
+    return severePain.findAll(text).any { match ->
+        !Regex("(?:^|\\s)(?:не|нет|если)\\s*$")
+            .containsMatchIn(text.substring(0, match.range.first))
+    }
+}
+
+internal fun reportsSuspectedFracture(question: String): Boolean {
+    val text = question.lowercase().replace('ё', 'е')
+    val fracture = Regex("перелом\\p{L}*|слома(?:л(?:а|и)?|н\\p{L}*)|сломать")
+    val negation = Regex("(?:^|\\s)(?:нет|без|не|исключили)\\s+(?:\\p{L}+\\s+){0,2}$")
+    return fracture.findAll(text).any { match ->
+        !negation.containsMatchIn(text.substring(0, match.range.first)) &&
+            !Regex("^\\s+(?:нет|не подтвердился|исключен)").containsMatchIn(text.substring(match.range.last + 1))
+    }
+}
+
 internal fun matchesIndications(question: String, indications: String): Boolean {
+    val normalizedQuestion = question.lowercase().replace('ё', 'е')
+    val normalizedIndications = indications.lowercase().replace('ё', 'е')
     val complaintTerms = listOf(
         "головн\\p{L}*(?:(?:,\\s*|\\s+и\\s+)зубн\\p{L}*)?\\s+бол\\p{L}*|болит голов\\p{L}*|давит в висках",
         "зубн\\p{L}* бол\\p{L}*|болит зуб\\p{L}*",
@@ -617,11 +707,11 @@ internal fun matchesIndications(question: String, indications: String): Boolean 
         "тошнот\\p{L}*|тошнит",
         "каш(?:ель|л\\p{L}*)",
         "бол\\p{L}* в горл\\p{L}*|болит горло",
-    ).map { Regex("(?iu)(?<![\\p{L}\\p{N}])(?:$it)(?![\\p{L}\\p{N}])") }
+    ).map { Regex("(?<![\\p{L}\\p{N}])(?:$it)(?![\\p{L}\\p{N}])") }
     // Require every recognized complaint and avoid treating a mention of absence as a match.
-    if (Regex("(?iu)(?<![\\p{L}\\p{N}])(?:нет|без|не|если)(?![\\p{L}\\p{N}])").containsMatchIn(question)) return false
-    val requested = complaintTerms.filter { it.containsMatchIn(question) }
-    return requested.isNotEmpty() && requested.all { it.containsMatchIn(indications) }
+    if (Regex("(?<![\\p{L}\\p{N}])(?:нет|без|не|если)(?![\\p{L}\\p{N}])").containsMatchIn(normalizedQuestion)) return false
+    val requested = complaintTerms.filter { it.containsMatchIn(normalizedQuestion) }
+    return requested.isNotEmpty() && requested.all { it.containsMatchIn(normalizedIndications) }
 }
 
 internal fun isCabinetInventoryQuestion(question: String): Boolean =

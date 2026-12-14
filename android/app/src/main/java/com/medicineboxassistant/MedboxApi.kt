@@ -54,6 +54,18 @@ class MedboxApi(private val baseUrl: String) {
             product.optString("strength"), product.optString("form"),
             product.optString("manufacturer"), product.optBoolean("sample"))
 
+    suspend fun indicationsIndex(): Map<String, List<Evidence>> = withContext(Dispatchers.IO) {
+        val index = request("/api/indications-index.json")
+        index.keys().asSequence().associateWith { id ->
+            val entries = index.getJSONArray(id)
+            (0 until entries.length()).map { position ->
+                val entry = entries.getJSONObject(position)
+                Evidence(entry.getString("passageId"), entry.getString("title"),
+                    entry.getString("text"), entry.getString("sourceUrl"))
+            }
+        }
+    }
+
     suspend fun leaflet(id: String): MedicineLeaflet = withContext(Dispatchers.IO) {
         val result = request("/api/products/${pathId(id)}/leaflet?lang=ru")
         val sections = result.getJSONArray("sections")
@@ -66,6 +78,11 @@ class MedboxApi(private val baseUrl: String) {
     suspend fun productForms(): List<String> = withContext(Dispatchers.IO) {
         val forms = request("/api/product-forms").getJSONArray("forms")
         (0 until forms.length()).map { forms.getString(it) }
+    }
+
+    suspend fun symptomTriage(description: String): String = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("question", description.takeLast(2000)).toString().toByteArray()
+        request("/api/symptom-triage", body).getString("status")
     }
 
     suspend fun health(): Boolean = withContext(Dispatchers.IO) {

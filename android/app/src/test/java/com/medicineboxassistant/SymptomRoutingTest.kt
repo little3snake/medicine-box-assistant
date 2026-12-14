@@ -5,6 +5,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SymptomRoutingTest {
+    @Test fun detectsSuspectedFractureWithoutTreatingNegationAsConfirmation() {
+        assertTrue(reportsSuspectedFracture("болит нога, как будто ее сломала"))
+        assertTrue(reportsSuspectedFracture("подозреваю перелом руки"))
+        assertFalse(reportsSuspectedFracture("врач сказал, что перелома нет"))
+    }
     @Test fun matchesOnlyExplicitIndicationsForRecognizedComplaints() {
         val indications = "Головная и зубная боль"
         assertTrue(matchesIndications("Болит голова", indications))
